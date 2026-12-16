@@ -20,9 +20,33 @@ type Request = { csgoDirectory: string; mapName: string; demoPatch: number; sign
 const hashes = new Map<string, { stamp: string; sha1: string; sha256: string }>();
 
 async function fileStamp(file: string) {
-  const stat = await fs.stat(file);
+  const stat = await fs.stat(file, { bigint: true });
   if (!stat.isFile()) throw new Error('map-content-not-a-file');
-  return { size: stat.size, stamp: `${stat.size}:${stat.mtimeMs}:${stat.ctimeMs}:${stat.ino}` };
+  return {
+    size: Number(stat.size),
+    stamp: `${stat.dev}:${stat.ino}:${stat.size}:${stat.mtimeNs}:${stat.ctimeNs}`,
+    // Filesystems can coalesce consecutive writes into one timestamp. Only a full
+    // read started outside that time bucket may seed the reusable hash.
+    settled: Date.now() - Math.max(Number(stat.mtimeMs), Number(stat.ctimeMs)) > 2000,
+  };
+}
+type Stamp = Awaited<ReturnType<typeof fileStamp>>;
+
+async function readMapHashes(file: string, initial: Stamp, signal: AbortSignal) {
+  const cached = hashes.get(file);
+  if (initial.settled && cached?.stamp === initial.stamp) return cached;
+  const sha1 = createHash('sha1'),
+    sha256 = createHash('sha256');
+  let bytes = 0;
+  for await (const chunk of createReadStream(file, { signal })) {
+    const data = chunk as Buffer;
+    sha1.update(data);
+    sha256.update(data);
+    bytes += data.byteLength;
+  }
+  if (bytes !== initial.size || (await fileStamp(file)).stamp !== initial.stamp)
+    throw new Error('map-content-changed-during-verification');
+  return { stamp: initial.stamp, sha1: sha1.digest('hex'), sha256: sha256.digest('hex') };
 }
 
 /** Content equality is required even when installed and recorded patch numbers match. */
@@ -35,30 +59,31 @@ export async function resolveVisibilityContentProof(request: Request) {
   const mapFile = path.resolve(request.csgoDirectory, 'maps', `${request.mapName}.vpk`);
   const initial = await fileStamp(mapFile);
   if (initial.size !== expected.size) throw new Error('map-content-size-mismatch');
-  let verified = hashes.get(mapFile);
-  if (verified?.stamp !== initial.stamp) {
-    const sha1 = createHash('sha1'),
-      sha256 = createHash('sha256');
-    let bytes = 0;
-    for await (const chunk of createReadStream(mapFile, { signal: request.signal })) {
-      const data = chunk as Buffer;
-      sha1.update(data);
-      sha256.update(data);
-      bytes += data.byteLength;
-    }
-    if (bytes !== initial.size || (await fileStamp(mapFile)).stamp !== initial.stamp)
-      throw new Error('map-content-changed-during-verification');
-    verified = { stamp: initial.stamp, sha1: sha1.digest('hex'), sha256: sha256.digest('hex') };
-    // Only successful full-file hashes are reused; file changes invalidate the memory entry.
-    if (verified.sha1 === expected.sha1) {
-      hashes.set(mapFile, verified);
-      if (hashes.size > 16) hashes.delete(hashes.keys().next().value!);
-    }
-  }
+  const verified = await readMapHashes(mapFile, initial, request.signal);
   if (verified.sha1 !== expected.sha1) throw new Error('map-content-hash-mismatch');
+  let settled = initial.settled;
+  const remember = () => {
+    hashes.set(mapFile, verified);
+    if (hashes.size > 16) hashes.delete(hashes.keys().next().value!);
+  };
+  if (settled) remember();
+  let valid = true;
   const unchanged = async () => {
     request.signal.throwIfAborted();
-    return (await fileStamp(mapFile)).stamp === initial.stamp;
+    if (!valid) return false;
+    const current = await fileStamp(mapFile);
+    if (current.stamp !== initial.stamp) valid = false;
+    else if (!settled) {
+      // A newly written map can change in-place without changing its stat data.
+      // Recheck its bytes until a hash is obtained after the timestamp has settled.
+      const next = await readMapHashes(mapFile, current, request.signal);
+      if (next.sha256 !== verified.sha256) valid = false;
+      else if (current.settled && valid) {
+        settled = true;
+        remember();
+      }
+    }
+    return valid;
   };
   const verifyResourceSource = async (entry: VisibilityResourceEntry) =>
     path.resolve(entry.packageFile) === mapFile && path.resolve(entry.file) === mapFile && (await unchanged());

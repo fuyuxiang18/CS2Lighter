@@ -92,6 +92,25 @@ describe('whole-map content proof', () => {
     expect(await proof.verifyResource(modelEntry())).toBe(false);
     await expect(resolveVisibilityContentProof(request())).rejects.toThrow('map-content-hash-mismatch');
   });
+  it('detects a same-sized overwrite with identical filesystem metadata', async () => {
+    const metadata = await fs.stat(mapFile, { bigint: true });
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Number(metadata.mtimeMs));
+    const spy = vi.spyOn(fs, 'stat').mockResolvedValue(metadata);
+    try {
+      const proof = await resolveVisibilityContentProof(request());
+      expect(await proof.unchanged()).toBe(true);
+      const changed = Buffer.from(bytes);
+      changed[changed.length - 1] ^= 1;
+      await fs.writeFile(mapFile, changed);
+      now.mockReturnValue(Number(metadata.mtimeMs) + 3000);
+      expect(await proof.unchanged()).toBe(false);
+      expect(await proof.verifyResource(modelEntry())).toBe(false);
+      await expect(resolveVisibilityContentProof(request())).rejects.toThrow('map-content-hash-mismatch');
+    } finally {
+      spy.mockRestore();
+      now.mockRestore();
+    }
+  });
   it('rejects invalid location, changed size and cancellation before reading resources', async () => {
     await expect(resolveVisibilityContentProof({ ...request(), mapName: '../other' })).rejects.toThrow(
       'invalid-map-content-location',
