@@ -52,7 +52,7 @@ async function scan(sub = false) {
 }
 
 beforeEach(async () => {
-  root = await fs.mkdtemp(path.join(os.tmpdir(), 'lighter-direct-'));
+  root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'lighter-direct-')));
   demos = path.join(root, 'demos');
   input = path.join(demos, 'game.dem');
   mocks.app = path.join(root, 'profile');
@@ -79,6 +79,31 @@ afterEach(async () => {
 });
 
 describe('direct review without a database', () => {
+  it('resolves the system temp alias and deduplicates it with its full directory name', async () => {
+    const viaTemp = path.join(os.tmpdir(), path.basename(root), 'demos');
+    const folder = { path: viaTemp, includeSubFolders: false };
+    const viaAlias = await scanDirectLibrary([folder], signal);
+    expect(viaAlias.issues).toEqual([]);
+    expect(viaAlias.files.map(({ path }) => path)).toEqual([input]);
+    const both = await scanDirectLibrary([folder, { ...folder, path: demos }], signal);
+    expect(both.files).toEqual(viaAlias.files);
+    expect((await readDirectSummary(both.files[0].id, signal)).contentId).toBe(contentId);
+  });
+
+  it('refuses a path through a redirected ancestor even if it looks like a short name', async () => {
+    const link = path.join(root, 'SHORT~1');
+    await fs.symlink(demos, link, 'junction');
+    const sub = path.join(demos, 'sub');
+    await fs.mkdir(sub);
+    await fs.writeFile(path.join(sub, 'inner.dem'), demoBytes);
+    for (const folder of [link, path.join(link, 'sub')]) {
+      const found = await scanDirectLibrary([{ path: folder, includeSubFolders: true }], signal);
+      expect(found.issues).toEqual([folder]);
+      expect(found.files).toEqual([]);
+    }
+    expect(mocks.read).not.toHaveBeenCalled();
+  });
+
   it('only restores valid summaries without ever starting a parser to fill gaps', async () => {
     const {
       files: [{ id }],

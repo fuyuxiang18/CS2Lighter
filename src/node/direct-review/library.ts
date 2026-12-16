@@ -25,6 +25,33 @@ async function canonical(file: string) {
   return normalizeDemoPath(await fs.realpath(file)) === normalizeDemoPath(file);
 }
 
+// Windows TEMP and older folder pickers may supply an 8.3 alias (e.g. RUNNER~1).
+// Expand it once at the root. A junction can have a short name too, so prove that
+// every differing component names the same directory before accepting the path.
+async function resolveRoot(folder: string) {
+  const original = path.resolve(folder);
+  const resolved = await fs.realpath(original);
+  let left = original;
+  let right = resolved;
+  while (normalizeDemoPath(left) !== normalizeDemoPath(right)) {
+    if (process.platform !== 'win32' || path.dirname(left) === left || path.dirname(right) === right) return;
+    const [a, b] = await Promise.all([fs.lstat(left, { bigint: true }), fs.lstat(right, { bigint: true })]);
+    if (
+      !a.isDirectory() ||
+      !b.isDirectory() ||
+      a.isSymbolicLink() ||
+      b.isSymbolicLink() ||
+      a.ino === 0n ||
+      a.dev !== b.dev ||
+      a.ino !== b.ino
+    )
+      return;
+    left = path.dirname(left);
+    right = path.dirname(right);
+  }
+  return resolved;
+}
+
 export async function assertCurrent(source: DirectSource) {
   const file = source.file.path;
   try {
@@ -65,7 +92,13 @@ export async function discover(folders: DirectFolder[], known: Set<string>, sign
       issues.add(folder.path);
       continue;
     }
-    const queue = [path.resolve(folder.path)];
+    const root = await resolveRoot(folder.path).catch(() => undefined);
+    signal.throwIfAborted();
+    if (!root) {
+      issues.add(folder.path);
+      continue;
+    }
+    const queue = [root];
     while (queue.length) {
       signal.throwIfAborted();
       const current = queue.pop();
