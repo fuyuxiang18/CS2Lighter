@@ -1,3 +1,4 @@
+import { playerLibrary, newestFirst, tradeDeaths, untradedTick } from 'csdm/node/database/personal-stats/round-samples';
 import { TeamNumber } from 'csdm/common/types/counter-strike';
 import type { PersonalMatchStats, PersonalRoundStats } from 'csdm/common/types/personal-stats';
 import type {
@@ -39,7 +40,7 @@ function canReplay(round: PersonalRoundStats) {
   return (
     Number.isInteger(round.roundNumber) &&
     round.roundNumber > 0 &&
-    Number.isFinite(round.startTick) &&
+    Number.isSafeInteger(round.startTick) &&
     round.startTick >= 0
   );
 }
@@ -54,11 +55,14 @@ function evidence({ match, round }: RoundContext, id: ReviewCardId): ReviewEvide
           ? round.teamFlashTick
           : id === 'lost-clutches'
             ? round.clutchTick
-            : round.deaths === 1
-              ? round.deathTick
-              : null;
-  // A respawn round can contain both traded and untraded deaths. Its first death alone cannot locate the latter.
-  const eventTick = recordedTick !== null && Number.isFinite(recordedTick) && recordedTick >= 0 ? recordedTick : null;
+            : untradedTick(round);
+  const eventTick =
+    recordedTick !== null &&
+    Number.isSafeInteger(recordedTick) &&
+    recordedTick >= round.startTick &&
+    (id === 'team-flashes' || round.roundEndTick === undefined || recordedTick <= round.roundEndTick)
+      ? recordedTick
+      : null;
   const hasContext = eventTick !== null && Number.isFinite(match.tickrate) && match.tickrate > 0;
   return {
     checksum: match.checksum,
@@ -68,9 +72,7 @@ function evidence({ match, round }: RoundContext, id: ReviewCardId): ReviewEvide
     source: match.source,
     side: round.side,
     roundNumber: round.roundNumber,
-    tick: hasContext
-      ? Math.max(Math.min(round.startTick, eventTick), Math.floor(eventTick - 8 * match.tickrate))
-      : round.startTick,
+    tick: hasContext ? Math.max(round.startTick, Math.floor(eventTick - 8 * match.tickrate)) : round.startTick,
     eventTick,
     precision: hasContext ? 'event-context' : 'round-start',
     won: round.won,
@@ -106,8 +108,8 @@ function styleDimensions(contexts: RoundContext[], matchCount: number): StyleDim
     ),
     dimension(
       'utility-round-share',
-      count((round) => utilityCount(round) > 0),
-      contexts.length,
+      count((round) => !round.shotsIncomplete && utilityCount(round) > 0),
+      count((round) => !round.shotsIncomplete),
     ),
     dimension(
       'survival',
@@ -120,6 +122,40 @@ function styleDimensions(contexts: RoundContext[], matchCount: number): StyleDim
       contexts.length,
     ),
   ];
+}
+
+// Keep only the latest example on each side. The full trajectory is fetched when opened.
+function styleForSide(
+  contexts: RoundContext[],
+  side: PersonalRoundStats['side'],
+): ReviewInsightsSummary['sides'][number] {
+  const rounds = contexts.filter((x) => x.round.side === side);
+  const matchCount = new Set(rounds.map((x) => x.match.checksum)).size;
+  const examples = new Map<
+    StyleDimensionId,
+    { checksum: string; roundNumber: number; eventTick: number | null; mapName: string }
+  >();
+  for (const { match, round: r } of rounds) {
+    if (!Number.isSafeInteger(r.startTick) || r.startTick < 0) continue;
+    const add = (id: StyleDimensionId, tick?: number | null) => {
+      if (examples.has(id)) return;
+      const eventTick = typeof tick === 'number' && Number.isSafeInteger(tick) && tick >= r.startTick ? tick : null;
+      examples.set(id, { checksum: match.checksum, mapName: match.mapName, roundNumber: r.roundNumber, eventTick });
+    };
+    if (r.openingKill || r.openingDeath)
+      add('opening-participation', r.openingKill ? r.openingKillTick : r.openingDeathTick);
+    if (r.tradeKills > 0) add('trade-kill-share', r.tradeKillTick);
+    if (!r.shotsIncomplete && utilityCount(r) > 0)
+      add('utility-round-share', r.firstUtilityTick ?? r.teamFlashTick ?? r.enemyFlashTick ?? r.utilityDamageTick);
+    if (r.survived) add('survival');
+    if (r.clutchOpponents !== null) add('clutch-exposure', r.clutchTick);
+    if (examples.size === 5) break;
+  }
+  return {
+    side,
+    rounds: rounds.length,
+    dimensions: styleDimensions(rounds, matchCount).map((d) => ({ ...d, example: examples.get(d.id) ?? null })),
+  };
 }
 
 const cardDefinitions: {
@@ -143,13 +179,14 @@ const cardDefinitions: {
   {
     id: 'untraded-deaths',
     denominatorKind: 'death-rounds',
-    eligible: (round) => round.deaths > 0,
-    matches: (round) => round.deaths > round.tradedDeaths,
+    eligible: (round) => tradeDeaths(round) > 0,
+    matches: (round) => tradeDeaths(round) > round.tradedDeaths,
   },
   {
     id: 'team-flashes',
     denominatorKind: 'flash-rounds',
-    eligible: (round) => round.flashesThrown > 0 || round.teammatesFlashed > 0,
+    eligible: (round) =>
+      !round.shotsIncomplete && (round.flashesThrown > 0 || round.teammatesFlashed > 0 || round.enemiesFlashed > 0),
     matches: (round) => round.teammatesFlashed > 0,
   },
   {
@@ -160,7 +197,7 @@ const cardDefinitions: {
   },
 ];
 
-function reviewCards(contexts: RoundContext[], matchCount: number): ReviewCard[] {
+function reviewCards(contexts: RoundContext[]): ReviewCard[] {
   const cards: ReviewCard[] = [];
   // Fixed topic order is a review sequence, not a ranking of how badly the user played.
   for (const definition of cardDefinitions) {
@@ -168,6 +205,18 @@ function reviewCards(contexts: RoundContext[], matchCount: number): ReviewCard[]
     const occurrences = eligible.filter(({ round }) => definition.matches(round));
     if (occurrences.length === 0) continue;
     const replayable = occurrences.filter(({ round }) => canReplay(round));
+    const contributingMatches = new Set(eligible.map(({ match }) => match.checksum)).size;
+    // Show examples from different matches first. Keep the most recent instance per match.
+    const sample = new Map<string, RoundContext>();
+    for (const context of replayable) {
+      if (!sample.has(context.match.checksum)) sample.set(context.match.checksum, context);
+      if (sample.size >= methodology.maxEvidencePerCard) break;
+    }
+    const examples = new Set(sample.values());
+    for (const context of replayable) {
+      if (examples.size >= methodology.maxEvidencePerCard) break;
+      examples.add(context);
+    }
     cards.push({
       id: definition.id,
       occurrenceCount: occurrences.length,
@@ -175,8 +224,8 @@ function reviewCards(contexts: RoundContext[], matchCount: number): ReviewCard[]
       denominatorKind: definition.denominatorKind,
       percentage: percentage(occurrences.length, eligible.length)!,
       affectedMatches: new Set(occurrences.map(({ match }) => match.checksum)).size,
-      sampleStatus: matchCount >= 3 && eligible.length >= 10 ? 'descriptive' : 'limited',
-      evidence: replayable.slice(0, methodology.maxEvidencePerCard).map((context) => evidence(context, definition.id)),
+      sampleStatus: contributingMatches >= 3 && eligible.length >= 10 ? 'descriptive' : 'limited',
+      evidence: Array.from(examples, (context) => evidence(context, definition.id)),
       evidenceTotal: replayable.length,
     });
   }
@@ -218,7 +267,7 @@ const trendDefinitions: {
     id: 'utility-round-share',
     unit: 'percent',
     minimumDenominator: 20,
-    values: (round) => [Number(utilityCount(round) > 0), 1],
+    values: (round) => (round.shotsIncomplete ? [0, 0] : [Number(utilityCount(round) > 0), 1]),
   },
   { id: 'survival', unit: 'percent', minimumDenominator: 20, values: (round) => [Number(round.survived), 1] },
 ];
@@ -235,7 +284,7 @@ function period(matches: PersonalMatchStats[]): ReviewComparison['recent'] {
 function comparison(key: string, matches: PersonalMatchStats[]): ReviewComparison {
   const first = matches[0];
   const chronological = matches.toSorted(
-    (a, b) => a.date.localeCompare(b.date) || a.checksum.localeCompare(b.checksum),
+    (a, b) => Date.parse(a.date) - Date.parse(b.date) || a.checksum.localeCompare(b.checksum),
   );
   const latest = chronological.slice(-methodology.maxMatchesPerPeriod * 2);
   const split = Math.floor(latest.length / 2);
@@ -287,6 +336,7 @@ function comparison(key: string, matches: PersonalMatchStats[]): ReviewCompariso
     source: first.source,
     gameMode: first.gameMode,
     buildNumber: first.buildNumber,
+    observed5v5: matches.every((m) => m.ratingEligibilityBasis === 'observed-5v5'),
     availableMatchCount: matches.length,
     earlier,
     recent,
@@ -295,7 +345,7 @@ function comparison(key: string, matches: PersonalMatchStats[]): ReviewCompariso
   };
 }
 
-function trainingComparison(
+export function trainingComparison(
   library: PersonalMatchStats[],
   scope: ReviewTrainingScope | undefined,
 ): ReviewInsightsSummary['training'] {
@@ -334,12 +384,30 @@ function trainingComparison(
       roundCount: rounds.length,
     };
   };
-  const earlier = summarize(matches.filter((match) => Date.parse(match.date) <= startedAt).slice(-5));
-  const recent = summarize(matches.filter((match) => Date.parse(match.date) > startedAt).slice(-5));
+  const before = matches.filter((match) => Date.parse(match.date) <= startedAt).slice(-5);
+  const after = matches.filter((match) => Date.parse(match.date) > startedAt).slice(-5);
+  const earlier = summarize(before);
+  const recent = summarize(after);
+  const games = [...before, ...after].map((match) => ({
+    checksum: match.checksum,
+    date: match.date,
+    after: Date.parse(match.date) > startedAt,
+    rounds: match.rounds
+      .filter(definition.eligible)
+      .toSorted((a, b) => a.roundNumber - b.roundNumber)
+      .map((round) => ({ roundNumber: round.roundNumber, occurred: definition.matches(round) })),
+  }));
   const ready = [earlier, recent].every(
     (sample) => sample.matchCount >= 2 && sample.roundCount >= 20 && sample.denominator >= 5,
   );
-  return { scope, earlier, recent, sampleStatus: ready ? 'ready' : 'insufficient' };
+  return {
+    scope,
+    observed5v5: matches.length > 0 && matches.every((m) => m.ratingEligibilityBasis === 'observed-5v5'),
+    games,
+    earlier,
+    recent,
+    sampleStatus: ready ? 'ready' : 'insufficient',
+  };
 }
 
 export function buildReviewInsights(
@@ -347,11 +415,7 @@ export function buildReviewInsights(
   payload: FetchReviewInsightsPayload,
   availableMatches?: number,
 ): ReviewInsightsSummary {
-  const identityLibrary = [
-    ...new Map(
-      input.filter((match) => match.steamId === payload.steamId).map((match) => [match.checksum, match]),
-    ).values(),
-  ];
+  const identityLibrary = playerLibrary(input, payload.steamId);
   const library = identityLibrary.filter(
     (match) =>
       (!payload.mapName || payload.mapName === match.mapName) && (!payload.source || payload.source === match.source),
@@ -366,13 +430,14 @@ export function buildReviewInsights(
             (round.side === TeamNumber.T || round.side === TeamNumber.CT) &&
             (payload.side === undefined || payload.side === round.side),
         )
-        .toSorted((a, b) => a.roundNumber - b.roundNumber),
+        .toSorted((a, b) => b.roundNumber - a.roundNumber),
     }))
     .filter((match) => match.rounds.length > 0)
-    .sort((a, b) => b.date.localeCompare(a.date) || a.checksum.localeCompare(b.checksum));
+    .sort(newestFirst);
   const contexts = selected.flatMap((match) => match.rounds.map((round) => ({ match, round })));
   const groups = new Map<string, PersonalMatchStats[]>();
   for (const match of selected) {
+    if (!Number.isFinite(Date.parse(match.date))) continue;
     for (const side of [TeamNumber.T, TeamNumber.CT]) {
       const rounds = match.rounds.filter((round) => round.side === side);
       if (rounds.length === 0) continue;
@@ -383,16 +448,19 @@ export function buildReviewInsights(
     }
   }
   const comparisons = Array.from(groups, ([key, matches]) => comparison(key, matches)).sort(
-    (a, b) => (b.recent.endDate ?? '').localeCompare(a.recent.endDate ?? '') || a.key.localeCompare(b.key),
+    (a, b) => Date.parse(b.recent.endDate ?? '') - Date.parse(a.recent.endDate ?? '') || a.key.localeCompare(b.key),
   );
   const available = availableMatches ?? library.length;
-  const cards = reviewCards(contexts, selected.length);
+  const cards = reviewCards(contexts);
   const evidencePrecisions = new Set(cards.flatMap((card) => card.evidence.map((item) => item.precision)));
   return {
     steamId: payload.steamId,
     matchCount: selected.length,
     roundCount: contexts.length,
     style: styleDimensions(contexts, selected.length),
+    sides: [styleForSide(contexts, TeamNumber.T), styleForSide(contexts, TeamNumber.CT)].filter(
+      (item) => item.rounds > 0,
+    ),
     cards,
     comparisons,
     training: trainingComparison(identityLibrary, payload.training),

@@ -27,3 +27,20 @@ export function aggregateHabitsIdentities(
     (a, b) => b.matchCount - a.matchCount || a.steamId.localeCompare(b.steamId),
   );
 }
+
+export function suggestHabitsIdentities(rows: { steamId: string; nickname: string; checksum: string; date: Date }[]) {
+  const names = new Map<string, { nickname: string; date: Date }>();
+  for (const row of rows) {
+    if (!row.nickname.trim()) continue;
+    const old = names.get(row.steamId);
+    if (!old || row.date > old.date) names.set(row.steamId, { date: row.date, nickname: row.nickname });
+  }
+  return aggregateHabitsIdentities('', rows)
+    .filter((item) => names.has(item.steamId))
+    .map((item) => ({ ...item, nickname: names.get(item.steamId)!.nickname }))
+    .sort(
+      (a, b) =>
+        b.matchCount - a.matchCount || b.lastSeen.localeCompare(a.lastSeen) || a.nickname.localeCompare(b.nickname),
+    )
+    .slice(0, 10);
+}

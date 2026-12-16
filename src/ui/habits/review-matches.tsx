@@ -4,7 +4,8 @@ import { Trans } from '@lingui/react/macro';
 import type { PersonalStatsSide, PersonalStatsSummary } from 'csdm/common/types/personal-stats';
 import { useFormatDate } from 'csdm/ui/hooks/use-format-date';
 import { useGetDemoSourceName } from 'csdm/ui/demos/use-demo-sources';
-import { buildMatchPath } from 'csdm/ui/routes-paths';
+import { CalendarIcon } from 'csdm/ui/icons/calendar-icon';
+import { buildMatchPath, RoutePath } from 'csdm/ui/routes-paths';
 import { SettingsCategory } from 'csdm/ui/settings/settings-category';
 import { useSettingsOverlay } from 'csdm/ui/settings/use-settings-overlay';
 import { AiReviewPanel } from './ai-review-panel';
@@ -50,7 +51,14 @@ export function ReviewMatches({ stats, side }: { stats: PersonalStatsSummary; si
 
   return (
     <div className="flex min-w-0 flex-col gap-20">
-      <HabitsPanel title={<Trans>Your match notebook</Trans>}>
+      <HabitsPanel
+        title={
+          <span className="flex items-center gap-12">
+            <CalendarIcon className="size-20 fill-current text-accent" />
+            <Trans>Your match notebook</Trans>
+          </span>
+        }
+      >
         <div className="overflow-x-auto">
           <table className="w-full text-left tabular-nums">
             <thead className="text-caption whitespace-nowrap text-gray-700">
@@ -104,8 +112,8 @@ export function ReviewMatches({ stats, side }: { stats: PersonalStatsSummary; si
                   </td>
                   <td className="p-12 whitespace-nowrap">
                     <div className="flex flex-wrap items-center gap-12">
-                      <Link to={buildMatchPath(match.checksum)} className="text-accent">
-                        <Trans>Open match</Trans> →
+                      <Link to={`${RoutePath.Habits}?match=${match.checksum}`} className="text-accent">
+                        <Trans>Round review</Trans> →
                       </Link>
                       <ReviewButton onClick={() => setSelectedChecksum(match.checksum)}>
                         <Trans>AI match review</Trans>

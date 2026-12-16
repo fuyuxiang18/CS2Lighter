@@ -1,3 +1,5 @@
+import { Link } from 'react-router';
+import { RoutePath } from 'csdm/ui/routes-paths';
 import React, { useState } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { TeamNumber } from 'csdm/common/types/counter-strike';
@@ -38,7 +40,8 @@ export function ReviewProgress({
               <p className="text-subtitle wrap-anywhere">{focus.action}</p>
               <p className="mt-8 text-caption text-gray-700">
                 {focus.scope.mapName} · {focus.scope.side === TeamNumber.CT ? 'CT' : 'T'} ·{' '}
-                {getSource(focus.scope.source)} · {getMode(focus.scope.gameMode)} · {focus.scope.buildNumber}
+                {getSource(focus.scope.source)} · {training?.observed5v5 ? t`5v5` : getMode(focus.scope.gameMode)} ·{' '}
+                {focus.scope.buildNumber}
               </p>
               <p className="mt-4 text-caption text-gray-700">
                 <Trans>Started</Trans> {formatDate(focus.scope.startedAt)}
@@ -68,6 +71,39 @@ export function ReviewProgress({
                     </div>
                   );
                 })}
+              </div>
+            )}
+            {training && training.games.some((game) => game.rounds.length > 0) && (
+              <div className="flex flex-col gap-8">
+                <div className="flex flex-wrap items-center justify-between gap-8 text-caption text-gray-600">
+                  <strong className="text-body-strong text-gray-900">
+                    <Trans>Revisit practice rounds</Trans>
+                  </strong>
+                  <span>
+                    <Trans>Highlighted rounds match your focus. Select one to replay it.</Trans>
+                  </span>
+                </div>
+                {training.games.toReversed().map((game) => (
+                  <div key={game.checksum} className="flex flex-wrap items-center gap-8 border-t border-gray-300 py-8">
+                    <span className="text-caption text-gray-700">
+                      {game.after ? t`After practice` : t`Before practice`} ·{' '}
+                      {formatDate(game.date, { second: undefined })}
+                    </span>
+                    {game.rounds.length === 0 ? (
+                      <span>—</span>
+                    ) : (
+                      game.rounds.map((r) => (
+                        <Link
+                          key={r.roundNumber}
+                          className={`rounded-4 border px-8 py-4 text-caption font-semibold ${r.occurred ? 'border-accent-muted bg-accent-soft text-accent' : 'border-gray-300 text-gray-700'}`}
+                          to={`${RoutePath.Habits}?match=${game.checksum}&round=${r.roundNumber}&topic=${focus.scope.cardId}`}
+                        >
+                          {r.occurred ? '● ' : ''}R{r.roundNumber}
+                        </Link>
+                      ))
+                    )}
+                  </div>
+                ))}
               </div>
             )}
             {training?.sampleStatus !== 'ready' && (
@@ -117,7 +153,7 @@ export function ReviewProgress({
                 onChange={setComparisonKey}
                 options={insights.comparisons.map((item) => ({
                   value: item.key,
-                  label: `${item.mapName} · ${item.side === TeamNumber.CT ? 'CT' : 'T'} · ${getSource(item.source)} · ${getMode(item.gameMode)} · ${item.buildNumber}`,
+                  label: `${item.mapName} · ${item.side === TeamNumber.CT ? 'CT' : 'T'} · ${getSource(item.source)} · ${item.observed5v5 ? t`5v5` : getMode(item.gameMode)} · ${item.buildNumber}`,
                 }))}
               />
             </div>

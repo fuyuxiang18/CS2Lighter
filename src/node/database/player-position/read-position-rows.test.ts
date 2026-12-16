@@ -3,7 +3,7 @@ import type { CompiledQuery, DatabaseConnection, QueryResult } from 'kysely';
 import type { Database } from 'csdm/node/database/schema';
 import { positionFromCsv } from './position-csv';
 import { encodePositionBlock } from './position-block-codec';
-import { readPositionRows } from './read-position-rows';
+import { readPositionRows, readHabitPositions } from './read-position-rows';
 import { fetchPlayersPositions } from './fetch-players-positions';
 
 const mocks = vi.hoisted(() => ({
@@ -136,4 +136,32 @@ it('cancels before querying and limits oversized evidence windows', async () => 
   expect(mocks.queries).toHaveLength(0);
   mocks.rows.set('player_position_blocks', [await encodePositionBlock([position(1), position(2), position(3)])]);
   expect(await readPositionRows({ checksum: 'synthetic', roundNumber: 1, limit: 2 })).toHaveLength(2);
+});
+
+it('reads multiple rounds in one query and resolves duplicate ticks by the original 64-bit row ID', async () => {
+  const one = position(1);
+  const two = { ...position(2), round_number: 2 };
+  mocks.rows.set('player_position_blocks', [
+    await encodePositionBlock([{ ...one, id: '9223372036854775807', x: 71 }]),
+    await encodePositionBlock([two]),
+    await encodePositionBlock([{ ...one, id: '9223372036854775806', x: 42 }]),
+  ]);
+  const result = await readHabitPositions('synthetic', one.player_steam_id, [2, 1, 1]);
+  expect(mocks.queries).toHaveLength(1);
+  expect(mocks.queries[0].parameters).toEqual(['synthetic', one.player_steam_id, 1, 2]);
+  expect(result).toHaveLength(2);
+  expect(result[0]).toMatchObject({ roundNumber: 1, tick: 1, x: 42, side: one.side, isAlive: one.is_alive });
+  expect(result[1]).toMatchObject({ roundNumber: 2, tick: 2, x: two.x });
+  expect(result[0]).not.toHaveProperty('equipments');
+});
+
+it('only queries uncovered rounds in legacy storage and respects cancellation', async () => {
+  const p = position(12);
+  mocks.rows.set('player_position_blocks', [await encodePositionBlock([p])]);
+  mocks.rows.set('player_positions', [{ roundNumber: 2, id: 24, tick: 5 }]);
+  const result = await readHabitPositions('synthetic', p.player_steam_id, [1, 2]);
+  expect(mocks.queries[1].parameters).toEqual(['synthetic', p.player_steam_id, 2]);
+  expect(result.map((r) => r.tick)).toEqual([12, 5]);
+  await expect(readHabitPositions('synthetic', p.player_steam_id, [1], AbortSignal.abort())).rejects.toThrow();
+  expect(mocks.queries).toHaveLength(2);
 });

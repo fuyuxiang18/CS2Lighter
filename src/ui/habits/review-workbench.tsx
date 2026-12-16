@@ -8,7 +8,7 @@ import type {
   ReviewEvidence,
   ReviewInsightsSummary,
 } from 'csdm/common/types/review-insights';
-import { buildMatch2dViewerRoundPath } from 'csdm/ui/routes-paths';
+import { buildMatch2dViewerRoundPath, RoutePath } from 'csdm/ui/routes-paths';
 import { useFormatDate } from 'csdm/ui/hooks/use-format-date';
 import { useGetDemoSourceName } from 'csdm/ui/demos/use-demo-sources';
 import { useGetGameModeTranslation } from 'csdm/ui/hooks/use-get-game-mode-translation';
@@ -175,6 +175,12 @@ export function ReviewWorkbench({
                     >
                       <Trans>Watch round</Trans>
                     </Link>
+                    <Link
+                      className="text-body-strong text-accent"
+                      to={`${RoutePath.Habits}?match=${item.checksum}&round=${round}&topic=${selected.id}`}
+                    >
+                      <Trans>Round review</Trans> →
+                    </Link>
                     <button
                       className={`rounded-8 border px-12 py-10 text-caption ${mark === 'reviewed' ? 'border-accent-muted text-accent' : 'border-gray-300 text-gray-700'}`}
                       aria-pressed={mark === 'reviewed'}
@@ -279,7 +285,7 @@ function FocusEditor({
           onChange={setKey}
           options={comparisons.map((item) => ({
             value: item.key,
-            label: `${item.mapName} · ${item.side === TeamNumber.CT ? 'CT' : 'T'} · ${getSourceName(item.source)} · ${getModeName(item.gameMode)} · ${item.buildNumber}`,
+            label: `${item.mapName} · ${item.side === TeamNumber.CT ? 'CT' : 'T'} · ${getSourceName(item.source)} · ${item.observed5v5 ? t`5v5` : getModeName(item.gameMode)} · ${item.buildNumber}`,
           }))}
         />
       </div>

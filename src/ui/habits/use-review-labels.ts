@@ -25,13 +25,13 @@ export function useReviewLabels() {
       title: t`Deaths without a trade`,
       question: t`Was a trade realistic from your teammates' positions, or were you intentionally isolated?`,
       action: t`Before committing to a fight, check one teammate can follow the same timing.`,
-      context: t`Death rounds without a recorded trade within five seconds, divided by all death rounds.`,
+      context: t`Enemy deaths with teammates alive during play, where a teammate did not trade within five seconds.`,
     },
     'team-flashes': {
       title: t`Friendly flash rounds`,
       question: t`Did your teammate know the flash timing and have a way to turn away?`,
       action: t`Call the flash before throwing and confirm teammates are ready.`,
-      context: t`Rounds with teammates blinded for more than one second, divided by rounds with a thrown flash or recorded friendly blindness.`,
+      context: t`Rounds in which you blinded a teammate for over a second, divided by rounds with a recorded throw or a teammate or opponent blinded for over a second. Rounds with incomplete throw records are excluded.`,
     },
     'lost-clutches': {
       title: t`Clutches to revisit`,
@@ -43,7 +43,7 @@ export function useReviewLabels() {
   const denominators: Record<ReviewDenominator, string> = {
     'opening-duels': t`your opening duels`,
     'opening-kill-rounds': t`your opening-kill rounds`,
-    'death-rounds': t`rounds with a death`,
+    'death-rounds': t`eligible death rounds`,
     'flash-rounds': t`flash rounds`,
     'clutch-rounds': t`clutch attempts`,
   };

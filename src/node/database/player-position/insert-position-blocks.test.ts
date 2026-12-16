@@ -8,7 +8,7 @@ import { insertPositionBlocks } from './insert-position-blocks';
 import { decodePositionBlock } from './position-block-codec';
 
 type Block = Omit<Insertable<PositionBlockTable>, 'id'>;
-const mocks = vi.hoisted(() => ({ committed: [] as Block[], staged: [] as Block[] }));
+const mocks = vi.hoisted(() => ({ batchSizes: [] as number[], committed: [] as Block[], staged: [] as Block[] }));
 vi.mock('csdm/node/database/database', () => ({
   db: {
     transaction: () => ({
@@ -17,9 +17,10 @@ vi.mock('csdm/node/database/database', () => ({
         try {
           await callback({
             insertInto: () => ({
-              values: (block: Block) => ({
+              values: (blocks: Block[]) => ({
                 execute: () => {
-                  mocks.staged.push(block);
+                  mocks.batchSizes.push(blocks.length);
+                  mocks.staged.push(...blocks);
                   return Promise.resolve();
                 },
               }),
@@ -38,6 +39,7 @@ let directory: string;
 beforeEach(async () => {
   directory = await mkdtemp(path.join(tmpdir(), 'cs2lighter-position-import-'));
   mocks.committed = [];
+  mocks.batchSizes = [];
 });
 afterEach(async () => {
   await rm(directory, { recursive: true, force: true });
@@ -86,6 +88,7 @@ it('streams interleaved players into bounded blocks and preserves every CSV obse
   await writeFile(file, lines.join('\n'));
   await insertPositionBlocks(file);
   expect(mocks.committed.length).toBeGreaterThan(2);
+  expect(mocks.batchSizes).toEqual([mocks.committed.length]);
   expect(mocks.committed.every((block) => block.row_count <= 2048)).toBe(true);
   const rows = (await Promise.all(mocks.committed.map(decodePositionBlock)))
     .flat()
@@ -99,6 +102,24 @@ it('streams interleaved players into bounded blocks and preserves every CSV obse
       player_steam_id: `7656119800000000${index % 2}`,
     });
   }
+});
+
+it('bounds batch size and keeps its original order across flushes', async () => {
+  const file = path.join(directory, 'positions.csv');
+  const parts = Array.from({ length: 67 }, (_, i) => csv(i, String(76561198000000000n + BigInt(i))));
+  await writeFile(file, parts.join('\n'));
+  await insertPositionBlocks(file);
+  expect(mocks.batchSizes).toEqual([32, 32, 3]);
+  expect(mocks.committed.map((block) => block.first_tick)).toEqual(parts.map((_, i) => i));
+});
+
+it('rolls back previously flushed batches when the next record fails', async () => {
+  const file = path.join(directory, 'positions.csv');
+  const parts = Array.from({ length: 16384 }, (_, i) => csv(i, String(76561198000000000n + BigInt(i % 40))));
+  await writeFile(file, [...parts, 'broken,row'].join('\n'));
+  await expect(insertPositionBlocks(file)).rejects.toThrow('columns');
+  expect(mocks.batchSizes[0]).toBe(32);
+  expect(mocks.committed).toEqual([]);
 });
 
 it('does not commit partial tracks when a later CSV row is invalid', async () => {

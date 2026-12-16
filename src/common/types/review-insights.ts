@@ -116,6 +116,7 @@ export type ReviewComparison = {
   source: DemoSource;
   gameMode: GameMode;
   buildNumber: number;
+  observed5v5: boolean;
   availableMatchCount: number;
   earlier: ReviewPeriod;
   recent: ReviewPeriod;
@@ -128,10 +129,19 @@ export type ReviewInsightsSummary = {
   matchCount: number;
   roundCount: number;
   style: StyleDimension[];
+  sides: {
+    side: PersonalStatsSide;
+    rounds: number;
+    dimensions: (StyleDimension & {
+      example: { checksum: string; roundNumber: number; eventTick: number | null; mapName: string } | null;
+    })[];
+  }[];
   cards: ReviewCard[];
   comparisons: ReviewComparison[];
   training: {
     scope: ReviewTrainingScope;
+    observed5v5: boolean;
+    games: { checksum: string; date: string; after: boolean; rounds: { roundNumber: number; occurred: boolean }[] }[];
     earlier: ReviewTrainingPeriod;
     recent: ReviewTrainingPeriod;
     sampleStatus: 'ready' | 'insufficient';

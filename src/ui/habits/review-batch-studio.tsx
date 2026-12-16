@@ -40,7 +40,8 @@ export function ReviewBatchStudio({ requests, steamId }: { requests: ReviewBattl
   const formatDate = useFormatDate();
   const { openSettings } = useSettingsOverlay();
   const { statuses, issueText } = useReviewClipMessages();
-  const [includeOpponent, setIncludeOpponent] = useState(true);
+  const allowOpponent = requests.some((request) => request.includeOpponent !== false);
+  const [includeOpponent, setIncludeOpponent] = useState(allowOpponent);
   const [batches, setBatches] = useState<ReviewBatch[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [initialItemIndex, setInitialItemIndex] = useState<number | undefined>();
@@ -169,8 +170,8 @@ export function ReviewBatchStudio({ requests, steamId }: { requests: ReviewBattl
         </ReviewButton>
       </div>
       <Checkbox
-        isChecked={includeOpponent}
-        isDisabled={busy}
+        isChecked={allowOpponent && includeOpponent}
+        isDisabled={busy || !allowOpponent}
         onChange={(event) => setIncludeOpponent(event.target.checked)}
         label={<Trans>Include the opponent POV after each of my encounters</Trans>}
       />

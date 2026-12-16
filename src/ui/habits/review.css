@@ -1,0 +1,278 @@
+[data-review='review-layout'] {
+  width: 100%;
+  max-width: 1580px;
+  margin-inline: auto;
+  container: review / inline-size;
+}
+[data-review='review-layout'] :is(button, a):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+[data-review='review-layout'] button:enabled {
+  cursor: pointer;
+}
+[data-review='review-panel'] {
+  box-shadow: var(--panel-shadow);
+}
+[data-review='review-banner'] {
+  isolation: isolate;
+  background: var(--match-ink);
+}
+[data-review='review-banner'] > img {
+  width: 64%;
+  z-index: -2;
+  object-position: center 44%;
+}
+[data-review='review-banner']::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  z-index: -1;
+  background: linear-gradient(100deg, var(--match-ink) 32%, rgb(14 32 49 / 44%) 58%, rgb(6 20 31 / 86%) 90%);
+}
+[data-review='review-banner'] dt {
+  color: var(--light-gray-300);
+  font-weight: 600;
+}
+[data-review='match-switch'] button {
+  border-color: rgb(255 255 255 / 24%);
+  background: rgb(16 28 41 / 64%);
+  color: white;
+  border-radius: var(--radius-8);
+}
+[data-review='match-switch'] button:hover {
+  border-color: var(--match-positive);
+}
+[data-review='match-outcome'] {
+  background: var(--light-gray-300);
+  color: var(--match-ink);
+}
+[data-review='match-outcome'][data-result='win'] {
+  background: var(--match-positive);
+}
+[data-review='match-outcome'][data-result='loss'] {
+  background: var(--match-negative);
+}
+[data-review='round-strip'] button {
+  min-width: 24px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 13%, var(--gray-100));
+  box-shadow: inset 0 -3px var(--accent);
+}
+[data-review='round-strip'] button[data-won='false'] {
+  background: color-mix(in srgb, var(--red-400) 13%, var(--gray-100));
+  box-shadow: inset 0 -3px var(--red-400);
+  color: var(--red-500);
+}
+[data-review='round-strip'] button[aria-pressed='true'] {
+  color: var(--gray-100);
+  background: var(--gray-900);
+}
+[data-review='round-strip'] button:hover {
+  outline: 1px solid currentColor;
+  outline-offset: 1px;
+}
+[data-review='profile-suggestions'] {
+  grid-template-columns: repeat(auto-fit, minmax(178px, 1fr));
+}
+[data-review='match-back'] {
+  z-index: 2;
+  box-shadow: 0 -12px var(--gray-50);
+}
+[data-review='death-item'] {
+  scroll-margin-block-start: 64px;
+}
+[data-review='round-strip'] {
+  scrollbar-width: thin;
+}
+[data-review='match-stage'] {
+  grid-template-columns: minmax(0, 1.4fr) minmax(322px, 1fr);
+}
+[data-review='match-stage']:has([data-review='compare-grid']) {
+  grid-template-columns: minmax(0, 1.9fr) minmax(310px, 1fr);
+}
+[data-review='solo-radar'] {
+  width: min(100%, max(300px, 43vh));
+  margin-inline: auto;
+}
+[data-review='review-radar'] {
+  background-color: var(--radar-bg);
+  background-image:
+    linear-gradient(rgb(255 255 255 / 4%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 4%) 1px, transparent 1px);
+  background-size: 8.333% 8.333%;
+}
+[data-review='radar-key'] span::before {
+  content: '';
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  margin-right: 5px;
+  background: var(--accent);
+}
+[data-review='radar-key'] span:nth-child(2)::before {
+  background: var(--radar-ct);
+}
+[data-review='radar-key'] span:nth-child(3)::before {
+  background: var(--radar-t);
+}
+[data-review='pick-row'] {
+  background: var(--gray-50);
+  border-color: transparent;
+}
+[data-review='scene-tab'] {
+  background: var(--gray-75);
+  color: var(--gray-700);
+}
+[data-review='pick-row']:hover,
+[data-review='scene-tab']:hover {
+  background: var(--gray-200);
+}
+[data-review='pick-row'][aria-pressed='true'],
+[data-review='scene-tab'][aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent-muted);
+  color: var(--accent);
+}
+[data-review='pick-row'] strong {
+  min-width: 28px;
+}
+@container review (width < 960px) {
+  [data-review='review-banner'] {
+    padding: 16px;
+    gap: 12px;
+  }
+  [data-review='review-banner'] dl {
+    gap: 16px;
+  }
+  [data-review='review-banner'] dd {
+    font-size: var(--text-subtitle);
+  }
+  [data-review='review-banner']::after {
+    background: linear-gradient(105deg, var(--match-ink) 35%, rgb(14 32 49 / 65%));
+  }
+  [data-review='match-stage']:has([data-review='compare-grid']) {
+    grid-template-columns: 1fr;
+  }
+  [data-review='match-stage']:has([data-review='compare-grid']) [data-review='match-notes'] {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+[data-review='style-example'] {
+  width: 120px;
+  overflow-wrap: anywhere;
+}
+@container review (width < 730px) {
+  [data-review='match-stage'],
+  [data-review='match-stage']:has([data-review='compare-grid']) [data-review='match-notes'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  [data-review='match-notes'] {
+    gap: 12px;
+  }
+  [data-review='review-panel'] {
+    padding: 12px;
+  }
+  [data-review='review-banner'] dl {
+    gap: 12px;
+  }
+  [data-review='round-strip'] button {
+    padding-block: 6px;
+  }
+}
+@container review (width < 500px) {
+  [data-review='compare-grid'] {
+    grid-template-columns: 1fr;
+  }
+}
+@media (height < 840px) {
+  [data-review='review-layout'] {
+    gap: 12px;
+  }
+  [data-review='review-layout'] h1 {
+    font-size: var(--text-heading);
+    line-height: var(--text-heading--line-height);
+  }
+  [data-review='review-banner'] {
+    padding: 12px 16px;
+  }
+  [data-review='review-banner'] h2 {
+    font-size: var(--text-subtitle);
+    line-height: var(--text-subtitle--line-height);
+  }
+  [data-review='match-stage'] [data-review='review-panel'] {
+    padding: 12px;
+    gap: 8px;
+  }
+  [data-review='match-stage'] h2 {
+    font-size: 17px;
+    line-height: 24px;
+  }
+  [data-review='round-strip'] button {
+    padding-block: 6px;
+  }
+  [data-review='pick-row'] {
+    padding-block: 8px;
+  }
+  [data-review='solo-radar'] {
+    width: min(100%, max(235px, 35vh));
+  }
+  [data-review='review-layout'] [data-review='compare-grid'] {
+    max-width: calc(71vh + 8px);
+    width: 100%;
+    margin-inline: auto;
+  }
+}
+@media (width <= 1100px) {
+  [data-review='review-layout'] [data-review='round-strip'] {
+    gap: 3px;
+  }
+  [data-review='review-layout'] [data-review='round-strip'] button {
+    font-size: var(--text-caption);
+  }
+}
+[data-review='stat-grid'] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 188px), 1fr));
+}
+@container review (min-width: 610px) and (max-width: 1187px) {
+  [data-review='stat-grid']:has(> :nth-child(6):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+[data-review='style-bar'][data-side='T'] {
+  background: var(--radar-t);
+}
+[data-review='style-bar'][data-side='CT'] {
+  background: var(--radar-ct);
+}
+[data-review='form-list'] {
+  min-width: min(100%, 350px);
+}
+[data-review='form-game'] [data-result] {
+  background: var(--gray-400);
+}
+[data-review='form-game'] [data-result='win'] {
+  background: var(--accent);
+}
+[data-review='form-game'] [data-result='loss'] {
+  background: var(--red-400);
+}
+@media (height < 850px) {
+  [data-review='play-controls'] {
+    order: -1;
+    padding-top: 4px;
+  }
+  [data-review='match-stage'] [data-review='solo-radar'] {
+    max-width: 36vh;
+  }
+}
+@media (height < 850px) {
+  [data-review='review-layout'] {
+    gap: 8px;
+  }
+  [data-review='review-layout'] [data-review='play-controls'] {
+    margin-bottom: 4px;
+  }
+}

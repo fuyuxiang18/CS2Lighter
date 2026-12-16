@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { ImportProgressTracker } from 'csdm/server/import-progress-tracker';
+import { TeamNumber } from 'csdm/common/types/counter-strike';
 
 const mocks = vi.hoisted(() => ({
   descriptor: vi.fn(),
@@ -58,6 +59,131 @@ beforeEach(async () => {
 });
 
 describe('durable per-demo cache service', () => {
+  it('only reprojects players with proven participation changes and stores the verified revision', async () => {
+    const one = { steamId: 'one', checksum: 'aa', rounds: [{ side: TeamNumber.CT }] };
+    const two = { steamId: 'two', checksum: 'aa', rounds: [{ side: TeamNumber.T }] };
+    const three = { steamId: 'three', checksum: 'aa', rounds: [{ side: TeamNumber.T }] };
+    const ct = { all: { roundCount: 1 }, ct: { roundCount: 1 }, t: { roundCount: 0 } };
+    const t = { all: { roundCount: 1 }, ct: { roundCount: 0 }, t: { roundCount: 1 } };
+    mocks.read.mockResolvedValue({
+      checksum: 'aa',
+      revision: 'revision-1',
+      calculations: { habits: 1, metrics: 3 },
+      habitsBySteamId: { one: ct, two: ct, three: { all: { roundCount: 0 } } },
+      metrics: [],
+    });
+    mocks.metrics.mockResolvedValue([one, two, three]);
+    mocks.habits.mockResolvedValue({ two: t, three: t });
+    const fresh = await service.ensureDemoCache('aa');
+    expect(mocks.habits).toHaveBeenCalledWith(expect.objectContaining({ checksum: 'aa' }), expect.any(AbortSignal), [
+      two,
+      three,
+    ]);
+    expect(fresh.habitsBySteamId).toEqual({ one: ct, two: t, three: t });
+    expect(fresh.calculations).toEqual({ habits: 2, metrics: 4 });
+    mocks.read.mockResolvedValue(fresh);
+    await service.ensureDemoCache('aa');
+    expect(mocks.metrics).toHaveBeenCalledOnce();
+    expect(mocks.habits).toHaveBeenCalledOnce();
+    expect(mocks.write).toHaveBeenCalledOnce();
+  });
+
+  it('keeps a failed metric update retryable after reading an unaffected heatmap', async () => {
+    mocks.read.mockResolvedValue({
+      checksum: 'aa',
+      revision: 'revision-1',
+      calculations: { habits: 2, metrics: 3 },
+      habitsBySteamId: { one: { all: { steamId: 'one' } } },
+      metrics: [],
+    });
+    mocks.metrics.mockRejectedValueOnce(new Error('connection dropped'));
+    await expect(service.loadPlayerMetrics(['aa'], 'one')).rejects.toThrow('connection dropped');
+    const receiver = vi.fn();
+    await service.forEachPlayerHabits(['aa'], 'one', receiver);
+    expect(receiver).toHaveBeenCalledOnce();
+    expect(service.getDemoCacheFailures().get('/aa.dem')?.message).toBe('connection dropped');
+    await service.retryFailedDemoCaches();
+    expect(mocks.metrics).toHaveBeenCalledTimes(2);
+    expect(mocks.write).toHaveBeenCalledOnce();
+    expect(service.getDemoCacheFailures().size).toBe(0);
+  });
+
+  it('counts missing files before processing the first startup page, including concurrent repairs', async () => {
+    const ids = Array.from({ length: 30 }, (_, i) => (i + 100).toString(16));
+    mocks.read.mockResolvedValueOnce({
+      checksum: ids[0],
+      revision: 'revision-1',
+      calculations: { habits: 2, metrics: 4 },
+    });
+    const totals: number[] = [];
+    await service.loadDemoCaches(
+      [...ids, ids[0]],
+      () => {
+        totals.push(progress.snapshot().total);
+      },
+      { discardResults: true, missingAtStartup: true },
+    );
+    expect(totals).toEqual(ids.map(() => ids.length));
+    expect(mocks.metrics).toHaveBeenCalledTimes(ids.length - 1);
+    expect(progress.snapshot()).toMatchObject({ total: ids.length, completed: ids.length, isBlocking: false });
+  });
+  it('upgrades a pre-revision JSON cache once from saved events, retaining the existing spatial data', async () => {
+    const habitsBySteamId = { old: { all: { steamId: 'old' } } };
+    const player = { checksum: 'aa', steamId: 'one', rounds: [] };
+    mocks.read.mockResolvedValue({ checksum: 'aa', revision: 'revision-1', habitsBySteamId, metrics: [] });
+    mocks.metrics.mockResolvedValue([player]);
+    expect(await service.loadPlayerMetrics(['aa', 'aa'], 'one')).toEqual([player]);
+    expect(mocks.habits).not.toHaveBeenCalled();
+    expect(mocks.metrics).toHaveBeenCalledOnce();
+    expect(mocks.write).toHaveBeenCalledWith(
+      '/qa/demodata',
+      expect.objectContaining({
+        calculations: { habits: 2, metrics: 4 },
+        habitsBySteamId,
+        metrics: [player],
+      }),
+      0,
+    );
+  });
+
+  it('requests just one player and ignores a player belonging to another match', async () => {
+    const player = { checksum: 'aa', steamId: 'one', rounds: [] };
+    mocks.read.mockImplementation((_directory, checksum) =>
+      Promise.resolve({
+        checksum,
+        revision: 'revision-1',
+        calculations: { habits: 2, metrics: 4 },
+        metrics: [{ ...player, steamId: 'two' }, player],
+      }),
+    );
+    expect(await service.loadPlayerMetrics(['aa', 'bb', 'aa'], 'one')).toEqual([player]);
+    expect(mocks.read).toHaveBeenCalledTimes(2);
+    expect(mocks.read).toHaveBeenCalledWith('/qa/demodata', 'aa', { section: 'metrics', steamId: 'one' });
+    expect(mocks.write).not.toHaveBeenCalled();
+  });
+
+  it('streams a large heatmap selection in order and does not recalculate unrelated old combat scores', async () => {
+    const ids = Array.from({ length: 47 }, (_, i) => (i + 100).toString(16));
+    const seen: string[] = [];
+    mocks.read.mockImplementation((_directory, checksum) =>
+      Promise.resolve({
+        checksum,
+        revision: 'revision-1',
+        calculations: { habits: 2, metrics: 1 },
+        habitsBySteamId: { one: { all: { steamId: 'one' } } },
+      }),
+    );
+    await service.forEachPlayerHabits(ids, 'one', (checksum, player) => {
+      expect(player.all.steamId).toBe('one');
+      if (seen.length === 0) expect(mocks.read.mock.calls.length).toBeLessThan(ids.length);
+      seen.push(checksum);
+    });
+    expect(seen).toEqual(ids);
+    expect(mocks.metrics).not.toHaveBeenCalled();
+    expect(mocks.habits).not.toHaveBeenCalled();
+    expect(mocks.write).not.toHaveBeenCalled();
+  });
+
   it('recomputes only changed metrics and preserves saved spatial habits', async () => {
     const habitsBySteamId = { preserved: true };
     mocks.read.mockResolvedValue({
@@ -65,13 +191,13 @@ describe('durable per-demo cache service', () => {
       checksum: 'aa',
       habitsBySteamId,
       metrics: [],
-      calculations: { habits: 1, metrics: 0 },
+      calculations: { habits: 1, metrics: 2 },
     });
     const result = await service.ensureDemoCache('aa');
     expect(mocks.habits).not.toHaveBeenCalled();
     expect(mocks.metrics).toHaveBeenCalledTimes(1);
     expect(result.habitsBySteamId).toBe(habitsBySteamId);
-    expect(result.calculations).toEqual({ habits: 1, metrics: 1 });
+    expect(result.calculations).toEqual({ habits: 2, metrics: 4 });
   });
 
   it('recomputes only changed habits and preserves saved combat statistics', async () => {
@@ -81,7 +207,7 @@ describe('durable per-demo cache service', () => {
       checksum: 'aa',
       habitsBySteamId: {},
       metrics,
-      calculations: { habits: 0, metrics: 1 },
+      calculations: { habits: 0, metrics: 4 },
     });
     const result = await service.loadDemoCaches(['aa']);
     expect(mocks.metrics).not.toHaveBeenCalled();
@@ -97,7 +223,7 @@ describe('durable per-demo cache service', () => {
         ? Promise.reject(new MatchImportIncompleteError('aa', '/aa.dem'))
         : Promise.resolve({ match: { checksum, demoPath: `/${checksum}.dem` }, revision: 'revision-1' }),
     );
-    mocks.read.mockResolvedValue({ revision: 'revision-1', checksum: 'bb' });
+    mocks.read.mockResolvedValue({ revision: 'revision-1', calculations: { habits: 2, metrics: 4 }, checksum: 'bb' });
     progress.update('/aa.dem', 'inserting');
     const before = progress.snapshot();
     expect(
@@ -128,7 +254,7 @@ describe('durable per-demo cache service', () => {
     expect(mocks.habits).toHaveBeenCalledTimes(2);
   });
   it('serves a valid cache without scanning positions or recomputing personal facts', async () => {
-    mocks.read.mockResolvedValue({ revision: 'revision-1', checksum: 'aa' });
+    mocks.read.mockResolvedValue({ revision: 'revision-1', calculations: { habits: 2, metrics: 4 }, checksum: 'aa' });
     const result = await service.loadDemoCaches(['aa']);
     expect(result).toHaveLength(1);
     expect(mocks.habits).not.toHaveBeenCalled();
@@ -153,7 +279,11 @@ describe('durable per-demo cache service', () => {
         }),
     );
     mocks.read.mockImplementation((_directory: string, checksum: string) =>
-      Promise.resolve({ checksum, revision: checksum === 'aa' ? 'revision-1' : 'revision-2' }),
+      Promise.resolve({
+        checksum,
+        calculations: { habits: 2, metrics: 4 },
+        revision: checksum === 'aa' ? 'revision-1' : 'revision-2',
+      }),
     );
     const run = service.loadDemoCaches(['aa', 'bb']);
     await vi.waitFor(() => expect(mocks.descriptor).toHaveBeenCalledTimes(2));
@@ -199,7 +329,7 @@ describe('durable per-demo cache service', () => {
     const first = service.ensureDemoCache('aa');
     const second = service.ensureDemoCache('bb');
     await vi.waitFor(() => expect(mocks.habits).toHaveBeenCalledTimes(1));
-    expect(mocks.habits).toHaveBeenCalledWith(expect.objectContaining({ checksum: 'aa' }), expect.any(AbortSignal));
+    expect(mocks.habits).toHaveBeenCalledWith(expect.objectContaining({ checksum: 'aa' }), expect.any(AbortSignal), []);
     release({});
     await Promise.all([first, second]);
     expect(mocks.habits).toHaveBeenCalledTimes(2);
@@ -256,7 +386,7 @@ describe('durable per-demo cache service', () => {
   });
 
   it('leaves global progress unchanged during slow or repeated cache-hit page requests', async () => {
-    mocks.read.mockResolvedValue({ revision: 'revision-1', checksum: 'aa' });
+    mocks.read.mockResolvedValue({ revision: 'revision-1', calculations: { habits: 2, metrics: 4 }, checksum: 'aa' });
     progress.update('/other-import.dem', 'analyzing');
     const before = progress.snapshot();
     let finish: () => void = () => {};
@@ -279,7 +409,11 @@ describe('durable per-demo cache service', () => {
 
   it('tracks only stale files while preserving callback order and the full selected total', async () => {
     mocks.read.mockImplementation((_directory: string, checksum: string) =>
-      Promise.resolve(checksum === 'aa' ? { revision: 'revision-1', checksum: 'aa' } : undefined),
+      Promise.resolve(
+        checksum === 'aa'
+          ? { revision: 'revision-1', calculations: { habits: 2, metrics: 4 }, checksum: 'aa' }
+          : undefined,
+      ),
     );
     const calls: { checksum: string; index: number; total: number }[] = [];
     await service.loadDemoCaches(['aa', 'bb'], (cache, index, total) => {
@@ -295,7 +429,11 @@ describe('durable per-demo cache service', () => {
 
   it('keeps a mixed rebuild batch blocked through the final cache-hit aggregation callback', async () => {
     mocks.read.mockImplementation((_directory: string, checksum: string) =>
-      Promise.resolve(checksum === 'bb' ? { revision: 'revision-1', checksum: 'bb' } : undefined),
+      Promise.resolve(
+        checksum === 'bb'
+          ? { revision: 'revision-1', calculations: { habits: 2, metrics: 4 }, checksum: 'bb' }
+          : undefined,
+      ),
     );
     let finish: () => void = () => {};
     const callback = vi.fn((_cache, index: number) =>
@@ -381,7 +519,11 @@ describe('durable per-demo cache service', () => {
 
   it('allows existing summaries to remain available when a different demo cache cannot rebuild', async () => {
     mocks.read.mockImplementation((_directory: string, checksum: string) =>
-      Promise.resolve(checksum === 'aa' ? { revision: 'revision-1', checksum: 'aa' } : undefined),
+      Promise.resolve(
+        checksum === 'aa'
+          ? { revision: 'revision-1', calculations: { habits: 2, metrics: 4 }, checksum: 'aa' }
+          : undefined,
+      ),
     );
     mocks.habits.mockRejectedValueOnce(new Error('cancelled'));
     const loaded = vi.fn();

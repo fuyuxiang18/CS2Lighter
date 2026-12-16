@@ -1,79 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { DemoSource, EconomyType, GameMode, TeamNumber } from 'csdm/common/types/counter-strike';
-import type { PersonalMatchStats, PersonalRoundStats } from 'csdm/common/types/personal-stats';
+import { DemoSource, GameMode, TeamNumber } from 'csdm/common/types/counter-strike';
+import type { PersonalMatchStats } from 'csdm/common/types/personal-stats';
 import type { ReviewTrainingScope } from 'csdm/common/types/review-insights';
 import { buildReviewInsights } from './build-review-insights';
-
-const steamId = '76561198000000001';
-function round(roundNumber: number, changes: Partial<PersonalRoundStats> = {}): PersonalRoundStats {
-  return {
-    roundNumber,
-    startTick: roundNumber * 1000,
-    openingKillTick: null,
-    openingDeathTick: null,
-    deathTick: null,
-    teamFlashTick: null,
-    clutchTick: null,
-    side: TeamNumber.T,
-    won: true,
-    kills: 0,
-    deaths: 0,
-    assists: 0,
-    headshotKills: 0,
-    damage: 0,
-    utilityDamage: 0,
-    friendlyDamage: 0,
-    flashAssists: 0,
-    tradeKills: 0,
-    tradedDeaths: 0,
-    openingKill: false,
-    openingDeath: false,
-    survived: true,
-    kast: true,
-    clutchOpponents: null,
-    clutchWon: false,
-    bombPlants: 0,
-    bombDefuses: 0,
-    flashesThrown: 0,
-    smokesThrown: 0,
-    heThrown: 0,
-    fireThrown: 0,
-    decoysThrown: 0,
-    enemiesFlashed: 0,
-    enemyBlindSeconds: 0,
-    teammatesFlashed: 0,
-    economyType: EconomyType.Full,
-    equipmentValue: 4000,
-    moneySpent: 1000,
-    rws: 20,
-    weapons: [],
-    ...changes,
-  };
-}
-
-function match(
-  checksum: string,
-  rounds: PersonalRoundStats[],
-  changes: Partial<PersonalMatchStats> = {},
-): PersonalMatchStats {
-  return {
-    checksum,
-    steamId,
-    name: 'Fixture',
-    date: '2026-01-01T12:00:00.000Z',
-    mapName: 'de_inferno',
-    source: DemoSource.PerfectWorld,
-    gameMode: GameMode.Casual,
-    buildNumber: 1,
-    tickrate: 64,
-    result: 'win',
-    ratingEligible: true,
-    ratingEligibilityBasis: 'observed-5v5',
-    demoRoundCount: rounds.length,
-    rounds,
-    ...changes,
-  };
-}
+import { match, round, steamId } from './review-fixtures';
 
 function history(count: number) {
   return Array.from({ length: count }, (_, index) =>
@@ -88,6 +18,30 @@ function history(count: number) {
 }
 
 describe('descriptive personal style', () => {
+  it('splits by the side actually played and links to the latest matching round for that side', () => {
+    const data = [
+      match('a', [
+        round(1, { kills: 2, tradeKills: 1, tradeKillTick: 1220 }),
+        round(2, { side: TeamNumber.CT, kills: 3, flashesThrown: 1, shotsIncomplete: true }),
+        round(3, { kills: 1, tradeKills: 1, tradeKillTick: 3310 }),
+      ]),
+    ];
+    const { sides } = buildReviewInsights(data, { steamId });
+    expect(sides.map((s) => s.rounds)).toEqual([2, 1]);
+    const trades = sides.map((s) => s.dimensions.find((d) => d.id === 'trade-kill-share'));
+    expect(trades[0]).toMatchObject({
+      numerator: 2,
+      denominator: 3,
+      example: { checksum: 'a', roundNumber: 3, eventTick: 3310 },
+    });
+    expect(trades[1]).toMatchObject({ numerator: 0, denominator: 3, example: null });
+    expect(sides[1].dimensions.find((d) => d.id === 'utility-round-share')).toMatchObject({
+      denominator: 0,
+      percentage: null,
+      example: null,
+    });
+    expect(buildReviewInsights(data, { steamId, side: TeamNumber.CT }).sides).toEqual([sides[1]]);
+  });
   it('pools actual numerator/denominator instead of averaging matches or inventing scores', () => {
     const data = [
       match('a', [round(1, { openingKill: true, kills: 1, tradeKills: 1, flashesThrown: 1, survived: false })]),
@@ -134,6 +88,50 @@ describe('descriptive personal style', () => {
 });
 
 describe('review candidates and evidence', () => {
+  it('uses only eligible deaths, preserves unknown old samples and locates the actual untraded event', () => {
+    const entries = [
+      match('a', [
+        round(1, { deaths: 1, tradeEligibleDeaths: 0 }),
+        round(2, {
+          deaths: 2,
+          tradeEligibleDeaths: 2,
+          tradedDeaths: 1,
+          tradeEligibleDeathTicks: [2200, 2600],
+          tradedDeathTicks: [2200],
+          deathTick: 2200,
+        }),
+      ]),
+      match('b', [round(1, { deaths: 1, tradeEligibleDeaths: 1, tradedDeaths: 1 })]),
+      match('c', [round(1, { deaths: 1, deathTick: 1600 })]),
+    ];
+    const card = buildReviewInsights(entries, { steamId }).cards.find((c) => c.id === 'untraded-deaths')!;
+    expect(card).toMatchObject({ occurrenceCount: 2, denominator: 3 });
+    expect(card.evidence.map((e) => e.eventTick)).toEqual([2600, 1600]);
+  });
+
+  it('counts distinct contributing matches and spreads examples across them', () => {
+    const cases = Array.from({ length: 10 }, (_, i) => round(i + 1, { openingDeath: true }));
+    const entries = [match('a', cases), match('b', [round(1, { openingDeath: true })]), match('c', [round(1)])];
+    const card = buildReviewInsights(entries, { steamId }).cards.find((c) => c.id === 'opening-deaths')!;
+    expect(card).toMatchObject({ sampleStatus: 'limited', occurrenceCount: 11, affectedMatches: 2 });
+    expect(card.evidence.slice(0, 2).map((e) => e.checksum)).toEqual(['a', 'b']);
+    expect(card.evidence[0].roundNumber).toBe(10);
+  });
+  it('never presents an out-of-round event tick as a precise replay anchor', () => {
+    const result = buildReviewInsights(
+      [
+        match('a', [
+          round(1, { openingDeath: true, openingDeathTick: 999 }),
+          round(2, { openingDeath: true, openingDeathTick: 2800, roundEndTick: 2799 }),
+        ]),
+      ],
+      { steamId },
+    );
+    expect(result.cards[0].evidence).toMatchObject([
+      { roundNumber: 2, tick: 2000, eventTick: null, precision: 'round-start' },
+      { roundNumber: 1, tick: 1000, eventTick: null, precision: 'round-start' },
+    ]);
+  });
   it('locates the relevant event with eight seconds of context and does not replay before the round', () => {
     const result = buildReviewInsights(
       [
@@ -299,6 +297,12 @@ describe('training comparison', () => {
       earlier: { occurrenceCount: 20, denominator: 20, percentage: 100, matchCount: 2, roundCount: 20 },
       recent: { occurrenceCount: 0, denominator: 20, percentage: 0, matchCount: 2, roundCount: 20 },
     });
+    expect(result.training?.games.map((game) => [game.after, game.rounds.length, game.rounds[0].occurred])).toEqual([
+      [false, 10, true],
+      [false, 10, true],
+      [true, 10, false],
+      [true, 10, false],
+    ]);
     // Reimporting an old demo only deduplicates its checksum; it cannot become a post-training match.
     expect(buildReviewInsights([...entries, entries[0]], { steamId, training: scope }).training).toEqual(
       result.training,

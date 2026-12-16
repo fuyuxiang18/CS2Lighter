@@ -12,7 +12,7 @@ import (
 )
 
 const protocolVersion = 1
-const parserVersion = "demoinfocs-v4.5.2-0.20260909182438-8e1342e6585c"
+const parserVersion = "demoinfocs-v4.5.2-0.20261122234809-b7de0dd59922"
 const maxTicks = 4096
 const maxSafeInteger = (1 << 53) - 1
 const maxOutputBytes = 128 << 20

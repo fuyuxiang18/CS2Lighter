@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { aggregateHabitsIdentities } from './aggregate-habits-identities';
+import { aggregateHabitsIdentities, suggestHabitsIdentities } from './aggregate-habits-identities';
 
 describe('aggregateHabitsIdentities', () => {
   it('preserves ambiguous identities, counts distinct matches and ignores bots', () => {
@@ -27,4 +27,14 @@ describe('aggregateHabitsIdentities', () => {
       lastSeen: '2026-04-01T00:00:00.000Z',
     });
   });
+});
+it('ranks distinct matches under the newest name without combining accounts that share a name', () => {
+  const a = { steamId: '76561198000000001', nickname: 'Guest', checksum: 'a', date: new Date('2026-02-01') };
+  const b = { ...a, steamId: '76561198000000002' };
+  const c = { ...a, nickname: 'Old nickname', checksum: 'b', date: new Date('2026-01-02') };
+  const result = suggestHabitsIdentities([a, b, b, c, { ...a, steamId: '0' }]);
+  expect(result).toMatchObject([
+    { steamId: a.steamId, nickname: 'Guest', matchCount: 2 },
+    { steamId: b.steamId, nickname: 'Guest', matchCount: 1 },
+  ]);
 });

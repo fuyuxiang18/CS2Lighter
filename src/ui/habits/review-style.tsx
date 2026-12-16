@@ -1,6 +1,7 @@
 import React from 'react';
 import { Link } from 'react-router';
 import { Trans, useLingui } from '@lingui/react/macro';
+import { TeamNumber } from 'csdm/common/types/counter-strike';
 import type { ReviewInsightsSummary, StyleDimension } from 'csdm/common/types/review-insights';
 import { RoutePath } from 'csdm/ui/routes-paths';
 import { useReviewLabels } from './use-review-labels';
@@ -31,30 +32,61 @@ export function ReviewStyle({ insights }: { insights: ReviewInsightsSummary }) {
           <Trans>Explore map habits</Trans> →
         </Link>
       </div>
-      <div className="grid grid-cols-1 gap-16 sm:grid-cols-2 xl:grid-cols-3">
+      <p className="text-caption text-gray-700">
+        <Trans>Select a side's round to replay its most recent example.</Trans>
+      </p>
+      <div className="flex flex-col gap-8">
         {insights.style.map((dimension) => (
-          <div key={dimension.id} className="flex min-w-0 flex-col gap-10 rounded-8 bg-gray-75 p-16">
-            <div className="flex items-start justify-between gap-8">
-              <h3 className="text-body-strong" title={labels.style[dimension.id].detail}>
-                {labels.style[dimension.id].title}
-              </h3>
-              <span className="text-heading text-accent tabular-nums">
-                {dimension.percentage === null ? '—' : `${dimension.percentage.toFixed(1)}%`}
-              </span>
+          <div key={dimension.id} className="grid min-w-0 items-center gap-16 rounded-8 bg-gray-75 p-16 lg:grid-cols-3">
+            <div className="flex min-w-0 flex-col gap-4">
+              <div className="flex flex-wrap items-center gap-8">
+                <h3 className="text-body-strong" title={labels.style[dimension.id].detail}>
+                  {labels.style[dimension.id].title}
+                </h3>
+                <strong className="text-accent tabular-nums">
+                  {dimension.percentage === null ? '—' : `${dimension.percentage.toFixed(1)}%`}
+                </strong>
+              </div>
+              {dimension.denominator > 0 && <StyleSummary dimension={dimension} />}
             </div>
-            <div className="h-4 overflow-hidden rounded-full bg-gray-300">
-              <div
-                className="h-full rounded-full bg-accent"
-                style={{ width: `${Math.min(100, Math.max(0, dimension.percentage ?? 0))}%` }}
-              />
+            <div className="flex min-w-0 flex-col gap-8 lg:col-span-2">
+              {insights.sides.map(({ side, dimensions }) => {
+                const entry = dimensions.find((d) => d.id === dimension.id);
+                if (!entry) return null;
+                const team = side === TeamNumber.T ? 'T' : 'CT';
+                const { percentage, numerator, denominator, example } = entry;
+                return (
+                  <div key={side} className="flex flex-wrap items-center gap-12 text-caption tabular-nums">
+                    <span className="w-20 text-body-strong">{team}</span>
+                    <div className="h-8 min-w-40 flex-1 overflow-hidden rounded-full bg-gray-300">
+                      <div
+                        data-review="style-bar"
+                        data-side={team}
+                        className="h-full rounded-full"
+                        style={{ width: `${Math.min(100, Math.max(0, percentage ?? 0))}%` }}
+                      />
+                    </div>
+                    <strong className="w-56 text-right text-body-strong">
+                      {percentage === null ? '—' : `${percentage.toFixed(1)}%`}
+                    </strong>
+                    <span className="w-64 text-right text-gray-700">
+                      {numerator} / {denominator}
+                    </span>
+                    <div data-review="style-example" className="text-right">
+                      {example && (
+                        <Link
+                          className="text-accent hover:underline"
+                          title={t`Replay latest example`}
+                          to={`${RoutePath.Habits}?match=${example.checksum}&round=${example.roundNumber}${example.eventTick === null ? '' : `&tick=${example.eventTick}`}`}
+                        >
+                          {example.mapName.replace(/^de_/, '')} · {`R${example.roundNumber}`} ↗
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
-            <span
-              className="text-caption text-gray-700 tabular-nums"
-              title={dimension.sampleStatus === 'limited' ? t`Small sample` : undefined}
-            >
-              {dimension.numerator} / {dimension.denominator}
-            </span>
-            <StyleSummary dimension={dimension} />
           </div>
         ))}
       </div>

@@ -1,3 +1,5 @@
+import { existsSync } from 'node:fs';
+import path from 'node:path';
 import { app, ipcMain } from 'electron';
 import { autoUpdater } from 'electron-updater';
 import { windowManager } from './window-manager';
@@ -17,8 +19,13 @@ export function initialize(autoDownloadUpdates: boolean, prepareForInstall: () =
   autoUpdater.autoInstallOnAppQuit = false;
   autoUpdater.allowDowngrade = false;
   let shouldDownloadAutomatically = autoDownloadUpdates;
+  const testFeed = process.env.CS2_PARSER_DATA_DIR && process.env.CS2_PARSER_UPDATE_FEED_URL;
+  // Unpacked local previews have no release channel. Do not poll a nonexistent manifest.
+  const canUpdate =
+    app.isPackaged &&
+    Boolean(testFeed || (process.resourcesPath && existsSync(path.join(process.resourcesPath, 'app-update.yml'))));
   let state: AppUpdateState = {
-    status: app.isPackaged ? 'idle' : 'unavailable',
+    status: canUpdate ? 'idle' : 'unavailable',
     version: null,
     percent: 0,
     downloaded: false,
@@ -26,8 +33,7 @@ export function initialize(autoDownloadUpdates: boolean, prepareForInstall: () =
   };
 
   // For local release QA only. Normal builds use the packaged GitHub app-update.yml.
-  const testFeed = process.env.CS2_PARSER_UPDATE_FEED_URL;
-  if (testFeed && process.env.CS2_PARSER_DATA_DIR) {
+  if (testFeed) {
     autoUpdater.setFeedURL({ provider: 'generic', url: testFeed });
   }
 
@@ -45,7 +51,7 @@ export function initialize(autoDownloadUpdates: boolean, prepareForInstall: () =
 
   const download = async () => {
     if (
-      !app.isPackaged ||
+      !canUpdate ||
       !state.version ||
       state.downloaded ||
       ['downloading', 'installing', 'checking'].includes(state.status)
@@ -62,7 +68,7 @@ export function initialize(autoDownloadUpdates: boolean, prepareForInstall: () =
   };
 
   const check = async () => {
-    if (!app.isPackaged || state.downloaded || ['checking', 'downloading', 'installing'].includes(state.status)) {
+    if (!canUpdate || state.downloaded || ['checking', 'downloading', 'installing'].includes(state.status)) {
       return state;
     }
     publish({ status: 'checking', error: null });
@@ -112,7 +118,7 @@ export function initialize(autoDownloadUpdates: boolean, prepareForInstall: () =
     return state;
   });
 
-  if (app.isPackaged) {
+  if (canUpdate) {
     const initialCheck = setTimeout(() => void check(), 20_000);
     const periodicCheck = setInterval(() => void check(), 12 * 60 * 60 * 1000);
     initialCheck.unref();

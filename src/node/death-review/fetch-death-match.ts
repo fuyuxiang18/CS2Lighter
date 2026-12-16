@@ -1,3 +1,4 @@
+import { combatParticipation } from 'csdm/node/database/personal-stats/combat-events';
 import { Game, GameMode, TeamNumber } from 'csdm/common/types/counter-strike';
 import type { DeathReviewScope } from 'csdm/common/types/death-review';
 import { db } from 'csdm/node/database/database';
@@ -168,7 +169,10 @@ export async function buildDeathMatchFromDatabase(match: DeathMatchDescriptor, s
       throw new Error('Death position windows exceed the supported per-match size');
   }
   signal.throwIfAborted();
-  const roundPlayers = deathRoundPlayers(economies);
+  const roundPlayers = deathRoundPlayers([
+    ...economies,
+    ...combatParticipation({ rounds, kills, damages, shots, blinds, plants, defuses }),
+  ]);
   const input: Omit<DeathMatchInput, 'steamId'> = {
     checksum,
     mapName: match.mapName,

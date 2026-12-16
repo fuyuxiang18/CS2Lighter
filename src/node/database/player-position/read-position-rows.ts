@@ -1,6 +1,7 @@
 import { db } from 'csdm/node/database/database';
 import type { PlayerPositionRow } from './player-position-table';
-import { decodePositionBlock } from './position-block-codec';
+import type { HabitsPositionSample } from '../habits/aggregate-habits';
+import { decodeHabitBlock, decodePositionBlock } from './position-block-codec';
 
 type PositionWindow = { startTick: number; endTick: number };
 type Options = {
@@ -92,4 +93,63 @@ export async function readPositionRows({
   const rows = await legacy.execute();
   signal?.throwIfAborted();
   return rows;
+}
+
+/** One query per player, in bounded groups for long games. The legacy rows for
+ * uncovered rounds remain visible when a match uses both storage formats. */
+export async function readHabitPositions(
+  checksum: string,
+  steamId: string,
+  roundNumbers: number[],
+  signal?: AbortSignal,
+): Promise<HabitsPositionSample[]> {
+  signal?.throwIfAborted();
+  const rounds = [...new Set(roundNumbers)].sort((a, b) => a - b);
+  const positions: HabitsPositionSample[] = [];
+  for (let start = 0; start < rounds.length; start += 32) {
+    const batch = rounds.slice(start, start + 32);
+    const blocks = await db
+      .selectFrom('player_position_blocks')
+      .selectAll()
+      .where('match_checksum', '=', checksum)
+      .where('player_steam_id', '=', steamId)
+      .where('round_number', 'in', batch)
+      .orderBy('round_number')
+      .orderBy('id')
+      .execute();
+    signal?.throwIfAborted();
+    const covered = new Set(blocks.map((block) => block.round_number));
+    const missing = batch.filter((round) => !covered.has(round));
+    const rows: Awaited<ReturnType<typeof decodeHabitBlock>> = [];
+    if (missing.length) {
+      const legacy = await db
+        .selectFrom('player_positions')
+        .select(['id', 'round_number as roundNumber', 'tick', 'side', 'is_alive as isAlive', 'x', 'y', 'z'])
+        .where('match_checksum', '=', checksum)
+        .where('player_steam_id', '=', steamId)
+        .where('round_number', 'in', missing)
+        .execute();
+      signal?.throwIfAborted();
+      for (const row of legacy) rows.push(row);
+    }
+    for (let index = 0; index < blocks.length; index += 4) {
+      signal?.throwIfAborted();
+      const group = await Promise.all(blocks.slice(index, index + 4).map(decodeHabitBlock));
+      for (const decoded of group) rows.push(...decoded);
+    }
+    signal?.throwIfAborted();
+    // Match the original PostgreSQL DISTINCT ON (round_number, tick) ORDER BY id
+    // even for repeated snapshots across multiple blocks and 64-bit ordinals.
+    rows.sort(
+      (a, b) =>
+        a.roundNumber - b.roundNumber ||
+        a.tick - b.tick ||
+        (BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0),
+    );
+    for (const row of rows) {
+      const previous = positions.at(-1);
+      if (row.tick !== previous?.tick || row.roundNumber !== previous.roundNumber) positions.push(row);
+    }
+  }
+  return positions;
 }

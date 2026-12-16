@@ -1,9 +1,9 @@
 [
   {
-    "component": "CS2Lighter death evidence helper dependencies",
-    "version": "demoinfocs 8e1342e6585c",
+    "component": "CS2Lighter death evidence and Windows x64 demo analyzer dependencies",
+    "version": "demoinfocs b7de0dd59922",
     "file": "death-evidence/THIRD_PARTY_NOTICES.txt",
-    "url": "https://github.com/markus-wa/demoinfocs-golang/tree/8e1342e6585c"
+    "url": "https://github.com/markus-wa/demoinfocs-golang/tree/b7de0dd59922"
   },
   {
     "component": "ValveResourceFormat / Source 2 Viewer CLI",
@@ -34,14 +34,21 @@
     "component": "cs-demo-analyzer",
     "version": "1.11.0",
     "file": "cs-demo-analyzer/LICENSE.md",
-    "url": "https://raw.githubusercontent.com/akiver/cs-demo-analyzer/v1.11.0/LICENSE.md"
+    "url": "https://raw.githubusercontent.com/akiver/cs-demo-analyzer/v1.11.0/LICENSE.md",
+    "note": "On Windows x64, CS2Lighter builds the pinned source with ID type adaptations for demoinfocs b7de0dd59922. Other platforms use the upstream binaries."
   },
   {
-    "component": "demoinfocs-golang",
+    "component": "demoinfocs-golang (upstream binaries on other platforms)",
     "version": "v4.5.2-0.20260902223806-5be4d04e24fa",
     "file": "demoinfocs/LICENSE.md",
     "url": "https://raw.githubusercontent.com/markus-wa/demoinfocs-golang/5be4d04e24fa/LICENSE.md",
     "note": "cs-demo-analyzer v1.11.0/go.mod replaces its v4.5.1 requirement with this commit: https://raw.githubusercontent.com/akiver/cs-demo-analyzer/v1.11.0/go.mod"
+  },
+  {
+    "component": "oklog/ulid (upstream analyzer binaries)",
+    "version": "v2.1.1",
+    "file": "ulid/LICENSE",
+    "url": "https://raw.githubusercontent.com/oklog/ulid/v2.1.1/LICENSE"
   },
   {
     "component": "boiler-writter",

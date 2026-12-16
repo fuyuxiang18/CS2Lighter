@@ -65,5 +65,13 @@ describe('hasCompleteSource2Demo', () => {
     expect(await check(header, firstFrame, Buffer.from([128]))).toBe(false);
     expect(await check(header, firstFrame, Buffer.from([128, 128, 128, 128, 255]))).toBe(false);
     expect(await check(header, firstFrame, Buffer.from([0]))).toBe(false);
+    expect(await check(header, firstFrame, Buffer.from([7, 1]), varInt(0xffffffff), stop)).toBe(false);
+  });
+
+  it('reads command headers split across page boundaries and skips large packets', async () => {
+    const start = frame(7, Buffer.alloc(256 * 1024 - header.length - firstFrame.length - 7));
+    const next = frame(7 | 64, Buffer.alloc(600000), 0xffffffff);
+    expect(await check(header, firstFrame, start, next, stop)).toBe(true);
+    expect(await check(header, firstFrame, start, next.subarray(0, -1))).toBe(false);
   });
 });

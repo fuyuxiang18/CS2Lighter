@@ -1446,10 +1446,12 @@ msgid "Total"
 msgstr "总计"
 
 #: src/ui/components/maps-stats.tsx
+#: src/ui/habits/match-home.tsx
 #: src/ui/habits/personal-stats-panels.tsx
 #: src/ui/habits/review-matches.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "Win"
-msgstr "赢"
+msgstr "胜"
 
 #: src/ui/components/maps-stats.tsx
 #: src/ui/components/panels/clutches.tsx
@@ -1460,6 +1462,7 @@ msgid "Lost"
 msgstr "输"
 
 #: src/ui/components/maps-stats.tsx
+#: src/ui/habits/match-home.tsx
 #: src/ui/habits/personal-stats-panels.tsx
 #: src/ui/habits/review-matches.tsx
 msgid "Tie"
@@ -2657,6 +2660,7 @@ msgid "Round {round}"
 msgstr "第 {round} 回合"
 
 #: src/ui/habits/ai-report-content.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "Round start"
 msgstr "回合开始"
 
@@ -3341,6 +3345,8 @@ msgstr "弹道伤害事件"
 
 #: src/ui/habits/death-review-detail.tsx
 #: src/ui/habits/death-review-preview.tsx
+#: src/ui/habits/round-radar.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "You"
 msgstr "你"
 
@@ -3413,10 +3419,12 @@ msgid "Instant 2D replay"
 msgstr "即时 2D 复盘"
 
 #: src/ui/habits/death-review-preview.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "Open full round"
 msgstr "查看完整回合"
 
 #: src/ui/habits/death-review-preview.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "Could not load saved positions."
 msgstr "无法加载已保存的位置数据。"
 
@@ -3424,34 +3432,32 @@ msgstr "无法加载已保存的位置数据。"
 #: src/ui/habits/habits-dashboard.tsx
 #: src/ui/habits/review-deaths.tsx
 #: src/ui/habits/review-duels.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "Retry"
 msgstr "重试"
 
 #: src/ui/habits/death-review-preview.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "Loading saved positions…"
 msgstr "正在加载已保存的位置数据…"
 
 #: src/ui/habits/death-review-preview.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "No saved positions in this clip."
 msgstr "这个片段没有已保存的位置数据。"
 
 #: src/ui/habits/death-review-preview.tsx
-msgid "Recorded player positions and facing directions"
-msgstr "已记录的玩家位置与朝向"
-
-#: src/ui/habits/death-review-preview.tsx
-msgid "Map radar is unavailable."
-msgstr "暂无这张地图的雷达图。"
-
-#: src/ui/habits/death-review-preview.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "Review clip time"
 msgstr "复盘片段时间"
 
 #: src/ui/habits/death-review-preview.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "Pause"
 msgstr "暂停"
 
 #: src/ui/habits/death-review-preview.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "Play"
 msgstr "播放"
 
@@ -3481,6 +3487,7 @@ msgstr "跳到死亡时刻"
 #: src/ui/habits/habits-evidence.tsx
 #: src/ui/habits/recording-queue-page.tsx
 #: src/ui/habits/review-duels.tsx
+#: src/ui/habits/round-replay.tsx
 #: src/ui/habits/use-death-review-copy.ts
 msgid "Death"
 msgstr "死亡"
@@ -3489,6 +3496,7 @@ msgstr "死亡"
 #: src/ui/habits/habits-evidence.tsx
 #: src/ui/habits/recording-queue-page.tsx
 #: src/ui/habits/review-duels.tsx
+#: src/ui/habits/round-replay.tsx
 #: src/ui/habits/use-death-review-copy.ts
 msgid "Kill"
 msgstr "击杀"
@@ -3509,10 +3517,12 @@ msgid "Blinded"
 msgstr "受到致盲"
 
 #: src/ui/habits/death-review-preview.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "Plant"
 msgstr "下包"
 
 #: src/ui/habits/death-review-preview.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "Defuse"
 msgstr "拆包"
 
@@ -3567,34 +3577,16 @@ msgid "No clear operation risk was found in this death."
 msgstr "本次未发现明确操作风险。"
 
 #: src/ui/habits/habits-dashboard.tsx
-#: src/ui/left-bar/left-bar.tsx
-msgid "Review workspace"
-msgstr "复盘工作台"
-
-#: src/ui/habits/habits-dashboard.tsx
-#: src/ui/left-bar/left-bar.tsx
-msgid "Map habits"
-msgstr "地图习惯"
-
-#: src/ui/habits/habits-dashboard.tsx
-msgid "Match notebook"
-msgstr "比赛记录"
-
-#: src/ui/habits/habits-dashboard.tsx
-msgid "Where you go, where you fight, and the rounds that explain it."
-msgstr "你常去哪里、在哪里交战，以及背后的具体回合。"
-
-#: src/ui/habits/habits-dashboard.tsx
-msgid "Your local matches, ready when you want the details."
-msgstr "已保存的本地比赛，随时查看细节。"
-
-#: src/ui/habits/habits-dashboard.tsx
-msgid "Your performance, playing habits and rounds worth another look."
-msgstr "查看个人表现、打法习惯与值得重看的回合。"
-
-#: src/ui/habits/habits-dashboard.tsx
 msgid "Could not save your account locally. Check that app storage is writable and try again."
 msgstr "无法在本机保存你的账号。请检查应用存储目录是否可写，然后重试。"
+
+#: src/ui/habits/habits-dashboard.tsx
+msgid "Back to this match"
+msgstr "返回本场复盘"
+
+#: src/ui/habits/habits-dashboard.tsx
+msgid "All matches"
+msgstr "查看全部比赛"
 
 #: src/ui/habits/habits-dashboard.tsx
 msgid "Review filters"
@@ -3644,35 +3636,6 @@ msgid "Your changes could not be saved locally. Keep this window open and check 
 msgstr "更改未能保存到本机。请保持窗口打开，并检查存储权限。"
 
 #: src/ui/habits/habits-dashboard.tsx
-msgid "Review sections"
-msgstr "复盘栏目"
-
-#: src/ui/habits/habits-dashboard.tsx
-msgid "Performance dashboard"
-msgstr "数据总览"
-
-#: src/ui/habits/habits-dashboard.tsx
-#: src/ui/habits/review-deaths.tsx
-msgid "Every death"
-msgstr "逐次死亡"
-
-#: src/ui/habits/habits-dashboard.tsx
-msgid "Review priorities"
-msgstr "复盘重点"
-
-#: src/ui/habits/habits-dashboard.tsx
-msgid "Combat and POV"
-msgstr "对枪与第一视角"
-
-#: src/ui/habits/habits-dashboard.tsx
-msgid "My playing style"
-msgstr "我的风格"
-
-#: src/ui/habits/habits-dashboard.tsx
-msgid "Practice and progress"
-msgstr "练习与进步"
-
-#: src/ui/habits/habits-dashboard.tsx
 msgid "Reading your saved match data…"
 msgstr "正在读取已保存的比赛数据…"
 
@@ -3681,16 +3644,20 @@ msgid "Could not load your review"
 msgstr "无法加载复盘数据"
 
 #: src/ui/habits/habits-dashboard.tsx
-msgid "Your demo files are unchanged. Retry loading the saved data."
-msgstr "demo 文件未受影响，请重试读取已保存的数据。"
+msgid "{skipped} matches unavailable. Totals exclude them."
+msgstr "有 {skipped} 场暂时无法读取，未计入统计。"
 
 #: src/ui/habits/habits-dashboard.tsx
 msgid "No matches in this selection"
 msgstr "当前筛选没有匹配的比赛"
 
 #: src/ui/habits/habits-dashboard.tsx
-msgid "Reset the filters, or add a folder containing demos for this account. Imported files are analyzed once and reused."
-msgstr "请重置筛选，或添加包含此账号录像的文件夹。导入的文件只需解析一次，之后会复用结果。"
+msgid "Latest match"
+msgstr "回到最近一场"
+
+#: src/ui/habits/habits-dashboard.tsx
+msgid "Manage demo folders"
+msgstr "管理录像文件夹"
 
 #: src/ui/habits/habits-evidence.tsx
 msgid "Position"
@@ -3705,6 +3672,7 @@ msgid "No matching evidence yet."
 msgstr "暂无符合条件的回合片段。"
 
 #: src/ui/habits/habits-evidence.tsx
+#: src/ui/habits/match-home.tsx
 #: src/ui/habits/personal-stats-panels.tsx
 #: src/ui/habits/review-matches.tsx
 msgid "Match"
@@ -3716,6 +3684,7 @@ msgid "Round"
 msgstr "回合"
 
 #: src/ui/habits/habits-evidence.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "Event"
 msgstr "事件"
 
@@ -3731,10 +3700,6 @@ msgstr "2D 回看片段"
 #: src/ui/habits/habits-evidence.tsx
 msgid "Show more evidence"
 msgstr "显示更多片段"
-
-#: src/ui/habits/habits-identity.tsx
-msgid "Linked account: {name}"
-msgstr "已绑定账号：{name}"
 
 #: src/ui/habits/habits-identity.tsx
 msgid "Change player"
@@ -3769,8 +3734,12 @@ msgid "2. Find your account in a demo"
 msgstr "2. 从录像中找到你的账号"
 
 #: src/ui/habits/habits-identity.tsx
-msgid "Enter the exact nickname used when the demo was recorded. An old nickname works too. We will find your account after a demo is analyzed."
-msgstr "输入录像录制时使用的完整昵称，旧昵称也可以。demo 解析完成后，应用会查找对应账号。"
+msgid "Pick yourself from the match library, or search by a name you used before."
+msgstr "从常见玩家里选自己，或用比赛时的昵称查找。"
+
+#: src/ui/habits/habits-identity.tsx
+msgid "{count} games"
+msgstr "{count} 场"
 
 #: src/ui/habits/habits-identity.tsx
 msgid "Your in-game nickname"
@@ -3785,6 +3754,7 @@ msgid "Find my account"
 msgstr "查找我的账号"
 
 #: src/ui/habits/habits-identity.tsx
+#: src/ui/habits/match-home.tsx
 #: src/ui/habits/review-workbench.tsx
 msgid "Cancel"
 msgstr "取消"
@@ -3812,11 +3782,6 @@ msgstr "{matchCount} 场比赛 · 最近出现于 {lastSeen}"
 #: src/ui/habits/habits-identity.tsx
 msgid "This is me"
 msgstr "这是我"
-
-#: src/ui/habits/habits-layout.tsx
-#: src/ui/imports/import-progress-gate.tsx
-msgid "Manage demo folders"
-msgstr "管理录像文件夹"
 
 #: src/ui/habits/habits-map.tsx
 msgid "Alive time"
@@ -3900,6 +3865,162 @@ msgstr "无法打开第一视角。请启动 Steam，并检查 CS2 路径、HLAE
 #: src/ui/habits/review-batch-studio.tsx
 msgid "Recording setup"
 msgstr "录制设置"
+
+#: src/ui/habits/match-home.tsx
+#: src/ui/habits/personal-stats-panels.tsx
+#: src/ui/habits/review-matches.tsx
+#: src/ui/habits/round-replay.tsx
+msgid "Loss"
+msgstr "负"
+
+#: src/ui/habits/match-home.tsx
+msgid "Scoreboard"
+msgstr "计分板"
+
+#: src/ui/habits/match-home.tsx
+msgid "Rounds won"
+msgstr "赢下 / 参赛回合"
+
+#: src/ui/habits/match-home.tsx
+#: src/ui/habits/personal-analysis-panels.tsx
+#: src/ui/habits/personal-stats-panels.tsx
+#: src/ui/habits/review-matches.tsx
+msgid "K / D / A"
+msgstr "击杀 / 死亡 / 助攻"
+
+#: src/ui/habits/match-home.tsx
+#: src/ui/match/duels/opening-duels-stats/opening-duels-stats.tsx
+msgid "Opening duels won"
+msgstr "首杀 / 开局交锋"
+
+#: src/ui/habits/match-home.tsx
+msgid "ADR vs previous {count} comparable matches"
+msgstr "相比此前 {count} 场同图同模式，ADR"
+
+#: src/ui/habits/match-home.tsx
+msgid "Clutch won · 1v{opponents}"
+msgstr "拿下残局 · 1v{opponents}"
+
+#: src/ui/habits/match-home.tsx
+msgid "{kills}K · {damage} DMG"
+msgstr "{kills} 杀 · {damage} 伤害"
+
+#: src/ui/habits/match-home.tsx
+msgid "Teammate traded you"
+msgstr "队友完成补枪"
+
+#: src/ui/habits/match-home.tsx
+msgid "Watch the spacing between you and your teammate just before the trade."
+msgstr "回放补枪前两秒，看看你和队友之间留了多远。"
+
+#: src/ui/habits/match-home.tsx
+msgid "Compare your route with the nearest teammate at the moment of contact."
+msgstr "看看你和最近的队友走了哪两条路线，什么时候开始分开。"
+
+#: src/ui/habits/match-home.tsx
+msgid "Check where your teammate was when the flash landed. Can you repeat the timing?"
+msgstr "闪光生效时，队友走到哪了？下次试试在同一位置配合。"
+
+#: src/ui/habits/match-home.tsx
+msgid "Who was ready to move when your utility landed?"
+msgstr "道具落地时，哪位队友已经就位，能跟上这次行动？"
+
+#: src/ui/habits/match-home.tsx
+msgid "Watch what changed on the map after your utility dealt damage."
+msgstr "回看造成道具伤害后的几秒，观察双方谁换了位置。"
+
+#: src/ui/habits/match-home.tsx
+msgid "Watch the first contact and how the team used the advantage."
+msgstr "拿到首杀后，你和队友是怎么利用人数优势的？"
+
+#: src/ui/habits/match-home.tsx
+msgid "Replay your first move after you were left alone. Which fight did you take first?"
+msgstr "只剩你时，第一次移动让你先遇到了谁？"
+
+#: src/ui/habits/match-home.tsx
+msgid "Check the last few seconds of your route and the round clock."
+msgstr "回看最后几秒的移动路线和剩余时间。"
+
+#: src/ui/habits/match-home.tsx
+msgid "After the first kill, did you move or hold your position for the next contact?"
+msgstr "拿下第一个击杀后，你换了位置，还是留在原地接下一次交火？"
+
+#: src/ui/habits/match-home.tsx
+msgid "Where were your teammates when the bomb was planted?"
+msgstr "下包时，队友分别在哪些位置？"
+
+#: src/ui/habits/match-home.tsx
+msgid "Check who was still alive and how much time was left when you defused."
+msgstr "回看拆包时的剩余时间和双方存活人数。"
+
+#: src/ui/habits/match-home.tsx
+msgid "Watch how you and your nearest teammate split up at the start."
+msgstr "回看开局时你和最近的队友从哪里开始分开。"
+
+#: src/ui/habits/match-home.tsx
+msgid "Current goal"
+msgstr "本次练习"
+
+#: src/ui/habits/match-home.tsx
+msgid "{completed} new matches"
+msgstr "近期新增 {completed} 场"
+
+#: src/ui/habits/match-home.tsx
+msgid "Played rounds"
+msgstr "参赛回合"
+
+#: src/ui/habits/match-home.tsx
+msgid "Start here"
+msgstr "本场精选"
+
+#: src/ui/habits/match-home.tsx
+#: src/ui/habits/review-workbench.tsx
+msgid "Reviewed"
+msgstr "已看"
+
+#: src/ui/habits/match-home.tsx
+msgid "Side by side"
+msgstr "可对照"
+
+#: src/ui/habits/match-home.tsx
+msgid "{kills} K / {deaths} D · {damage} DMG"
+msgstr "{kills} 杀 / {deaths} 死 · {damage} 伤害"
+
+#: src/ui/habits/match-home.tsx
+msgid "{sample} matches"
+msgstr "共 {sample} 场"
+
+#: src/ui/habits/match-home.tsx
+msgid "Compare"
+msgstr "对照"
+
+#: src/ui/habits/match-home.tsx
+msgid "Clutch won"
+msgstr "残局取胜"
+
+#: src/ui/habits/match-home.tsx
+msgid "Undo review"
+msgstr "撤销已看"
+
+#: src/ui/habits/match-home.tsx
+msgid "Mark and continue"
+msgstr "已看，下一段"
+
+#: src/ui/habits/match-home.tsx
+msgid "Mark reviewed"
+msgstr "标记已看"
+
+#: src/ui/habits/match-home.tsx
+msgid "Confirm replacement"
+msgstr "确认替换当前目标"
+
+#: src/ui/habits/match-home.tsx
+msgid "Set as next goal"
+msgstr "设为下场目标"
+
+#: src/ui/habits/match-home.tsx
+msgid "Inspect death"
+msgstr "查看死亡详情"
 
 #: src/ui/habits/personal-analysis-panels.tsx
 msgid "Example rounds"
@@ -4371,12 +4492,6 @@ msgstr "场数"
 msgid "Rounds"
 msgstr "回合数"
 
-#: src/ui/habits/personal-analysis-panels.tsx
-#: src/ui/habits/personal-stats-panels.tsx
-#: src/ui/habits/review-matches.tsx
-msgid "K / D / A"
-msgstr "击杀 / 死亡 / 助攻"
-
 #: src/ui/habits/personal-stats-panels.tsx
 msgid "No data for this selection."
 msgstr "当前筛选条件下没有数据。"
@@ -4540,6 +4655,7 @@ msgid "{kills} kills"
 msgstr "{kills} 杀"
 
 #: src/ui/habits/personal-stats-panels.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "Utility damage"
 msgstr "道具伤害"
 
@@ -4766,11 +4882,6 @@ msgid "Latest 50 matches · one point per match · oldest to newest"
 msgstr "最近 50 场 · 每个点代表一场 · 从早到晚排列"
 
 #: src/ui/habits/personal-stats-panels.tsx
-#: src/ui/habits/review-matches.tsx
-msgid "Loss"
-msgstr "负"
-
-#: src/ui/habits/personal-stats-panels.tsx
 msgid "Personal match history"
 msgstr "个人比赛历史"
 
@@ -4782,6 +4893,18 @@ msgstr "结果"
 #: src/ui/habits/personal-stats-panels.tsx
 msgid "Show more matches"
 msgstr "显示更多比赛"
+
+#: src/ui/habits/personal-stats-panels.tsx
+msgid "Recent form"
+msgstr "近期状态"
+
+#: src/ui/habits/personal-stats-panels.tsx
+msgid "Selection average {adr}"
+msgstr "所选比赛平均值 {adr}"
+
+#: src/ui/habits/personal-stats-panels.tsx
+msgid "Select a match to review"
+msgstr "点选比赛复盘"
 
 #: src/ui/habits/recording-queue-page.tsx
 #: src/ui/habits/review-duels.tsx
@@ -4933,6 +5056,7 @@ msgstr "将所选片段加入录像队列"
 #: src/ui/habits/review-batch-studio.tsx
 #: src/ui/habits/review-deaths.tsx
 #: src/ui/habits/review-duels.tsx
+#: src/ui/habits/round-replay.tsx
 #: src/ui/match/video/add-video-to-queue-button.tsx
 #: src/ui/videos/resume-or-pause-video-queue-button.tsx
 msgid "Open recording queue"
@@ -5008,11 +5132,13 @@ msgstr "先选择上方某个事件，即可预览关键帧并请求针对这一
 
 #: src/ui/habits/review-clip-viewer.tsx
 #: src/ui/habits/review-duels.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "Close POV"
 msgstr "收起第一视角"
 
 #: src/ui/habits/review-clip-viewer.tsx
 #: src/ui/habits/review-duels.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "Watch real POV"
 msgstr "观看真实第一视角"
 
@@ -5023,10 +5149,6 @@ msgstr "此前保存的单视角片段"
 #: src/ui/habits/review-clip-viewer.tsx
 msgid "Your older video is still available. Edited review videos are saved separately."
 msgstr "旧视频仍可播放，新剪辑视频会单独保存。"
-
-#: src/ui/habits/review-deaths.tsx
-msgid "Find the action to improve, inspect the evidence, and review the fight."
-msgstr "找到值得改进的动作，查看证据，回到这次交火。"
 
 #: src/ui/habits/review-deaths.tsx
 msgid "Death review preparation"
@@ -5273,8 +5395,15 @@ msgid "Dealt {damageGiven} / taken {damageTaken}"
 msgstr "造成 {damageGiven} / 承受 {damageTaken}"
 
 #: src/ui/habits/review-duels.tsx
+#: src/ui/habits/round-replay.tsx
 msgid "Add to recording queue"
 msgstr "加入录像队列"
+
+#: src/ui/habits/review-duels.tsx
+#: src/ui/habits/review-matches.tsx
+#: src/ui/habits/review-workbench.tsx
+msgid "Round review"
+msgstr "回合复盘"
 
 #: src/ui/habits/review-duels.tsx
 msgid "2D context"
@@ -5343,6 +5472,11 @@ msgid "One action for the next matches"
 msgstr "接下来几场，只尝试一个动作"
 
 #: src/ui/habits/review-progress.tsx
+#: src/ui/habits/review-workbench.tsx
+msgid "5v5"
+msgstr "5v5"
+
+#: src/ui/habits/review-progress.tsx
 msgid "Started"
 msgstr "开始时间"
 
@@ -5353,6 +5487,22 @@ msgstr "开始练习前"
 #: src/ui/habits/review-progress.tsx
 msgid "Matches played after starting"
 msgstr "开始练习后进行的比赛"
+
+#: src/ui/habits/review-progress.tsx
+msgid "Revisit practice rounds"
+msgstr "逐场回看练习"
+
+#: src/ui/habits/review-progress.tsx
+msgid "Highlighted rounds match your focus. Select one to replay it."
+msgstr "高亮回合出现了你关注的情况，点击即可回放。"
+
+#: src/ui/habits/review-progress.tsx
+msgid "After practice"
+msgstr "设定后"
+
+#: src/ui/habits/review-progress.tsx
+msgid "Before practice"
+msgstr "设定前"
 
 #: src/ui/habits/review-progress.tsx
 msgid "Waiting for more matches in this scenario."
@@ -5426,6 +5576,42 @@ msgstr "对比按相同地图、阵营、来源、模式和游戏版本分组。
 msgid "Practice results include only matches played after the start time. Importing older demos does not add new practice results."
 msgstr "练习结果只计入开始时间之后实际进行的比赛，补导入旧 demo 不会增加练习结果。"
 
+#: src/ui/habits/review-sections.ts
+msgid "After the match"
+msgstr "赛后复盘"
+
+#: src/ui/habits/review-sections.ts
+msgid "Match history"
+msgstr "比赛记录"
+
+#: src/ui/habits/review-sections.ts
+msgid "Every death"
+msgstr "死亡分析"
+
+#: src/ui/habits/review-sections.ts
+msgid "Combat and POV"
+msgstr "对枪回放"
+
+#: src/ui/habits/review-sections.ts
+msgid "Map habits"
+msgstr "地图热区"
+
+#: src/ui/habits/review-sections.ts
+msgid "Personal stats"
+msgstr "个人数据"
+
+#: src/ui/habits/review-sections.ts
+msgid "My playing style"
+msgstr "打法风格"
+
+#: src/ui/habits/review-sections.ts
+msgid "Recurring patterns"
+msgstr "习惯复盘"
+
+#: src/ui/habits/review-sections.ts
+msgid "Training log"
+msgstr "练习追踪"
+
 #: src/ui/habits/review-style.tsx
 msgid "You were involved in the first elimination in {numerator} of {denominator} rounds."
 msgstr "{denominator} 个回合中，你在 {numerator} 个参与了首杀／首死交锋。"
@@ -5455,9 +5641,12 @@ msgid "Explore map habits"
 msgstr "查看地图习惯"
 
 #: src/ui/habits/review-style.tsx
-#: src/ui/habits/review-workbench.tsx
-msgid "Small sample"
-msgstr "样本较少"
+msgid "Select a side's round to replay its most recent example."
+msgstr "点击 T 或 CT 这一行的回合，查看最近一次实例。"
+
+#: src/ui/habits/review-style.tsx
+msgid "Replay latest example"
+msgstr "回看最近一次"
 
 #: src/ui/habits/review-workbench.tsx
 msgid "YOUR NEXT MATCH FOCUS"
@@ -5478,6 +5667,10 @@ msgstr "只看重点场景"
 #: src/ui/habits/review-workbench.tsx
 msgid "Show all situations"
 msgstr "查看全部场景"
+
+#: src/ui/habits/review-workbench.tsx
+msgid "Small sample"
+msgstr "样本较少"
 
 #: src/ui/habits/review-workbench.tsx
 msgid "Review candidate"
@@ -5514,10 +5707,6 @@ msgstr "从回合开始"
 #: src/ui/habits/review-workbench.tsx
 msgid "With pre-event context"
 msgstr "含事件前的上下文"
-
-#: src/ui/habits/review-workbench.tsx
-msgid "Reviewed"
-msgstr "已复核"
 
 #: src/ui/habits/review-workbench.tsx
 msgid "Intentional play"
@@ -5563,6 +5752,98 @@ msgstr "这会替换当前练习重点，并开始新的跟踪周期。"
 #: src/ui/habits/review-workbench.tsx
 msgid "Start this practice"
 msgstr "开始这项练习"
+
+#: src/ui/habits/round-radar.tsx
+msgid "Radar unavailable for this map."
+msgstr "暂无此地图的雷达图。"
+
+#: src/ui/habits/round-radar.tsx
+msgid "Recorded player positions and facing directions"
+msgstr "已记录的玩家位置与朝向"
+
+#: src/ui/habits/round-radar.tsx
+msgid "Last living position"
+msgstr "最后存活位置"
+
+#: src/ui/habits/round-radar.tsx
+msgid "No position at this instant"
+msgstr "此刻没有位置记录"
+
+#: src/ui/habits/round-replay.tsx
+msgid "Opening kill"
+msgstr "首杀"
+
+#: src/ui/habits/round-replay.tsx
+msgid "Opening death"
+msgstr "首死"
+
+#: src/ui/habits/round-replay.tsx
+msgid "Clutch begins"
+msgstr "进入残局"
+
+#: src/ui/habits/round-replay.tsx
+msgid "Friendly flash"
+msgstr "闪到队友"
+
+#: src/ui/habits/round-replay.tsx
+msgid "Opponent flashed"
+msgstr "闪到对手"
+
+#: src/ui/habits/round-replay.tsx
+msgid "Flash assist"
+msgstr "闪光助攻"
+
+#: src/ui/habits/round-replay.tsx
+msgid "Trade kill"
+msgstr "补枪"
+
+#: src/ui/habits/round-replay.tsx
+msgid "First utility throw"
+msgstr "首次投掷"
+
+#: src/ui/habits/round-replay.tsx
+msgid "Single replay"
+msgstr "返回单画面"
+
+#: src/ui/habits/round-replay.tsx
+msgid "Compare with R{referenceRound}"
+msgstr "对照第 {referenceRound} 回合"
+
+#: src/ui/habits/round-replay.tsx
+msgid "One second before the event, your nearest teammate was {distance} m closer in the comparison round."
+msgstr "事发前 1 秒，对照回合里最近的队友比这次近 {distance} 米。"
+
+#: src/ui/habits/round-replay.tsx
+msgid "One second before the event, your nearest teammate was {distance} m closer in this round."
+msgstr "事发前 1 秒，这回合最近的队友比对照回合近 {distance} 米。"
+
+#: src/ui/habits/round-replay.tsx
+msgid "One second before the event, you had {hp} more HP in the comparison round."
+msgstr "事发前 1 秒，对照回合里你比这次多 {hp} 点血。"
+
+#: src/ui/habits/round-replay.tsx
+msgid "One second before the event, you had {hp} more HP in this round."
+msgstr "事发前 1 秒，这回合你比对照回合多 {hp} 点血。"
+
+#: src/ui/habits/round-replay.tsx
+msgid "Same match"
+msgstr "本场"
+
+#: src/ui/habits/round-replay.tsx
+msgid "1s before"
+msgstr "前 1 秒"
+
+#: src/ui/habits/round-replay.tsx
+msgid "Nearest teammate"
+msgstr "距最近队友"
+
+#: src/ui/habits/round-replay.tsx
+msgid "Both events at 0 s"
+msgstr "两边事件均对齐到 0 秒"
+
+#: src/ui/habits/round-replay.tsx
+msgid "Queue both clips"
+msgstr "两段都加入录像队列"
 
 #: src/ui/habits/tactical-analysis-panels.tsx
 msgid "Convert the advantage"
@@ -6809,7 +7090,7 @@ msgstr "录制失败，请检查录制设置后重试。"
 
 #: src/ui/habits/use-review-labels.ts
 msgid "First contact, first death"
-msgstr "开局交锋中的首死"
+msgstr "首死"
 
 #: src/ui/habits/use-review-labels.ts
 msgid "Before the first duel, did you have information and a teammate ready to follow?"
@@ -6825,7 +7106,7 @@ msgstr "你成为回合首死的次数 ÷ 你参与的首对枪次数。"
 
 #: src/ui/habits/use-review-labels.ts
 msgid "Opening advantage lost"
-msgstr "取得首杀后仍输掉回合"
+msgstr "首杀后丢分"
 
 #: src/ui/habits/use-review-labels.ts
 msgid "After your opening kill, did the team regroup or keep taking isolated fights?"
@@ -6841,7 +7122,7 @@ msgstr "拿到首杀后丢局的回合数 ÷ 拿到首杀的回合数。"
 
 #: src/ui/habits/use-review-labels.ts
 msgid "Deaths without a trade"
-msgstr "死亡后未被补枪"
+msgstr "未被补枪"
 
 #: src/ui/habits/use-review-labels.ts
 msgid "Was a trade realistic from your teammates' positions, or were you intentionally isolated?"
@@ -6852,12 +7133,12 @@ msgid "Before committing to a fight, check one teammate can follow the same timi
 msgstr "决定交战前，确认至少一名队友能够同步跟进。"
 
 #: src/ui/habits/use-review-labels.ts
-msgid "Death rounds without a recorded trade within five seconds, divided by all death rounds."
-msgstr "死亡后 5 秒内未被补枪的回合数 ÷ 全部死亡回合数。"
+msgid "Enemy deaths with teammates alive during play, where a teammate did not trade within five seconds."
+msgstr "回合内被对手击杀时仍有队友存活，且 5 秒内队友未完成补枪。"
 
 #: src/ui/habits/use-review-labels.ts
 msgid "Friendly flash rounds"
-msgstr "闪到队友的回合"
+msgstr "闪到队友"
 
 #: src/ui/habits/use-review-labels.ts
 msgid "Did your teammate know the flash timing and have a way to turn away?"
@@ -6868,12 +7149,12 @@ msgid "Call the flash before throwing and confirm teammates are ready."
 msgstr "投闪前先报时机，并确认队友已做好准备。"
 
 #: src/ui/habits/use-review-labels.ts
-msgid "Rounds with teammates blinded for more than one second, divided by rounds with a thrown flash or recorded friendly blindness."
-msgstr "队友被致盲超过 1 秒的回合数 ÷ 投出闪光或有队友致盲记录的回合数。"
+msgid "Rounds in which you blinded a teammate for over a second, divided by rounds with a recorded throw or a teammate or opponent blinded for over a second. Rounds with incomplete throw records are excluded."
+msgstr "分子为你闪到队友超过 1 秒的回合数。分母为有投闪记录，或有你致盲队友、对手超过 1 秒的回合数。剔除投掷记录不完整的回合。"
 
 #: src/ui/habits/use-review-labels.ts
 msgid "Clutches to revisit"
-msgstr "值得回看的残局"
+msgstr "残局未拿下"
 
 #: src/ui/habits/use-review-labels.ts
 msgid "What information, time and utility did you have before choosing the next fight?"
@@ -6892,8 +7173,8 @@ msgid "your opening duels"
 msgstr "次开局交锋"
 
 #: src/ui/habits/use-review-labels.ts
-msgid "rounds with a death"
-msgstr "个死亡回合"
+msgid "eligible death rounds"
+msgstr "仍有队友存活的交火死亡回合"
 
 #: src/ui/habits/use-review-labels.ts
 msgid "flash rounds"
@@ -7320,30 +7601,6 @@ msgid "The preferred cache folder is unavailable. The app is using this writable
 msgstr "首选缓存文件夹不可用，应用正在使用此可写入的文件夹。"
 
 #: src/ui/imports/import-progress-gate.tsx
-msgid "Preparing your demo library"
-msgstr "正在准备你的录像库"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "Import status is unavailable. Retry the connection to continue."
-msgstr "暂时无法获取导入状态，请重新连接后继续。"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "Checking folder and analysis progress…"
-msgstr "正在检查文件夹和解析进度…"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "Retry connection"
-msgstr "重新连接"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "Imports run in the background. Ready matches remain available."
-msgstr "导入在后台进行，已就绪的比赛仍可查看。"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "Import progress and files"
-msgstr "导入进度与文件"
-
-#: src/ui/imports/import-progress-gate.tsx
 msgid "Waiting for file to finish writing"
 msgstr "等待文件写入完成"
 
@@ -7380,6 +7637,67 @@ msgid "Skipped"
 msgstr "已跳过"
 
 #: src/ui/imports/import-progress-gate.tsx
+msgid "Checking demo"
+msgstr "校验录像"
+
+#: src/ui/imports/import-progress-gate.tsx
+msgid "Waiting to extract"
+msgstr "等待解压"
+
+#: src/ui/imports/import-progress-gate.tsx
+msgid "Extracting"
+msgstr "正在解压"
+
+#: src/ui/imports/import-progress-gate.tsx
+msgid "Queue paused"
+msgstr "队列已暂停"
+
+#: src/ui/imports/import-progress-gate.tsx
+#: src/ui/left-bar/import-summary.tsx
+msgid "{settled} / {total} processed"
+msgstr "已处理 {settled} / {total}"
+
+#: src/ui/imports/import-progress-gate.tsx
+msgid "Checking {checking} archives"
+msgstr "正在检查 {checking} 个压缩包"
+
+#: src/ui/imports/import-progress-gate.tsx
+msgid "Finding demo files…"
+msgstr "正在查找录像文件…"
+
+#: src/ui/imports/import-progress-gate.tsx
+#: src/ui/left-bar/import-summary.tsx
+msgid "Files need attention"
+msgstr "有文件需要处理"
+
+#: src/ui/imports/import-progress-gate.tsx
+#: src/ui/left-bar/import-summary.tsx
+msgid "Local library ready"
+msgstr "本地比赛库已就绪"
+
+#: src/ui/imports/import-progress-gate.tsx
+#: src/ui/left-bar/import-summary.tsx
+msgid "Demo import progress"
+msgstr "录像导入进度"
+
+#: src/ui/imports/import-progress-gate.tsx
+#: src/ui/left-bar/import-summary.tsx
+msgid "Import status unavailable"
+msgstr "暂时无法获取导入状态"
+
+#: src/ui/imports/import-progress-gate.tsx
+msgid "Retry connection"
+msgstr "重新连接"
+
+#: src/ui/imports/import-progress-gate.tsx
+msgid "View queue"
+msgstr "查看队列"
+
+#: src/ui/imports/import-progress-gate.tsx
+msgid "Dismiss"
+msgstr "收起"
+
+#: src/ui/imports/import-progress-gate.tsx
 msgid "This recording is incomplete or is not a supported CS2 demo."
 msgstr "此录像不完整，或不是受支持的 CS2 录像。"
 
@@ -7404,57 +7722,8 @@ msgid "The file could not be read. Check that the folder is available."
 msgstr "无法读取文件，请检查文件夹是否可访问。"
 
 #: src/ui/imports/import-progress-gate.tsx
-msgid "Analysis was cancelled. Retry when you are ready."
-msgstr "解析已取消，你可以随时重试。"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "Import stopped before this file was ready."
-msgstr "此文件尚未就绪，导入已停止。"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "Import results"
-msgstr "导入结果"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "You can browse ready matches while this batch continues."
-msgstr "本批导入继续运行时，你可以浏览已就绪的比赛。"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "Ready matches are available. Review the files below before retrying."
-msgstr "已就绪的比赛可以浏览。请检查下列文件后再重试。"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "Finding demo files…"
-msgstr "正在查找录像文件…"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "{settled} of {total} files processed"
-msgstr "已处理 {settled}/{total} 个文件"
-
-#: src/ui/imports/import-progress-gate.tsx
-#: src/ui/left-bar/import-summary.tsx
-msgid "Demo import progress"
-msgstr "录像导入进度"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "{completed} ready · {failed} failed · {skipped} skipped · {waiting} waiting · {pending} queued"
-msgstr "{completed} 个就绪 · {failed} 个失败 · {skipped} 个跳过 · {waiting} 个等待 · {pending} 个排队"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "{analyzing} parsing · {inserting} saving · {caching} generating cache · {profiling} building profile"
-msgstr "{analyzing} 个正在解析 · {inserting} 个正在保存 · {caching} 个正在生成缓存 · {profiling} 个正在生成画像"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "Progress counts files that have finished processing, including failures and skips."
-msgstr "进度按已处理完的文件计算，包括失败和跳过的文件。"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "File {index} of {total}"
-msgstr "第 {index} 个文件 / 共 {total} 个"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "Files to review"
-msgstr "需要检查的文件"
+msgid "Check archive integrity, write permissions and free disk space."
+msgstr "请检查压缩包是否完整、文件夹能否写入、磁盘空间是否充足。"
 
 #: src/ui/imports/import-progress-gate.tsx
 msgid "This demo could not be imported."
@@ -7472,6 +7741,22 @@ msgstr "重试需要处理的文件"
 msgid "Retry could not start. Check the folders and try again."
 msgstr "无法开始重试，请检查文件夹后再试。"
 
+#: src/ui/imports/import-progress-gate.tsx
+msgid "{completed} ready · {pending} queued · {skipped} skipped · {failed} failed"
+msgstr "已就绪 {completed} · 排队 {pending} · 跳过 {skipped} · 失败 {failed}"
+
+#: src/ui/imports/import-queue-controls.tsx
+msgid "Could not change the queue. Please retry."
+msgstr "无法更改队列，请重试。"
+
+#: src/ui/imports/import-queue-controls.tsx
+msgid "Remove from queue"
+msgstr "移出队列"
+
+#: src/ui/imports/import-queue-controls.tsx
+msgid "Cancel parsing"
+msgstr "取消解析"
+
 #: src/ui/imports/import-queue-controls.tsx
 msgid "Resume queue"
 msgstr "继续队列"
@@ -7487,22 +7772,6 @@ msgstr "取消缓存生成"
 #: src/ui/imports/import-queue-controls.tsx
 msgid "Remove queued analyses"
 msgstr "移除排队中的解析"
-
-#: src/ui/imports/import-queue-controls.tsx
-msgid "Pausing stops new analyses. Saving already parsed data finishes safely."
-msgstr "暂停后不再启动新的解析，已解析数据会安全保存完成。"
-
-#: src/ui/imports/import-queue-controls.tsx
-msgid "Paused jobs stay in the background. Finish or remove queued jobs before updating or stopping the background service."
-msgstr "暂停的任务仍保留在后台。更新程序或停止后台服务前，请先完成或移除排队任务。"
-
-#: src/ui/imports/import-queue-controls.tsx
-msgid "Saving match data cannot be interrupted. Pause the queue to stop after the current save."
-msgstr "比赛数据写入不能中途打断。可暂停队列，在本次保存完成后停止。"
-
-#: src/ui/imports/import-queue-controls.tsx
-msgid "Could not change the queue. Please retry."
-msgstr "无法更改队列，请重试。"
 
 #: src/ui/left-bar/analyses-link.tsx
 msgctxt "Tooltip"
@@ -7523,24 +7792,12 @@ msgid "Imports & cache"
 msgstr "导入与缓存"
 
 #: src/ui/left-bar/import-summary.tsx
-msgid "Import status unavailable"
-msgstr "无法获取导入状态"
-
-#: src/ui/left-bar/import-summary.tsx
-msgid "{settled} / {total} processed"
-msgstr "已处理 {settled} / {total}"
-
-#: src/ui/left-bar/import-summary.tsx
 msgid "Checking local files"
 msgstr "正在检查本地文件"
 
 #: src/ui/left-bar/import-summary.tsx
-msgid "Files need attention"
-msgstr "有文件需要处理"
-
-#: src/ui/left-bar/import-summary.tsx
-msgid "Local library ready"
-msgstr "本地比赛库已就绪"
+msgid "ZIP demos found"
+msgstr "发现 ZIP 录像"
 
 #: src/ui/left-bar/import-summary.tsx
 msgid "Manage folders →"
@@ -7551,12 +7808,12 @@ msgid "Main navigation"
 msgstr "主导航"
 
 #: src/ui/left-bar/left-bar.tsx
-msgid "PERSONAL REVIEW"
-msgstr "个人复盘"
+msgid "Watch"
+msgstr "回看"
 
 #: src/ui/left-bar/left-bar.tsx
-msgid "Match history"
-msgstr "比赛记录"
+msgid "Improve"
+msgstr "提升"
 
 #: src/ui/left-bar/left-bar.tsx
 msgid "Advanced tools"
@@ -7709,10 +7966,6 @@ msgstr "受害者阵营"
 #: src/ui/match/duels/opening-duels-stats/opening-duels-stats.tsx
 msgid "{openDuelWonPercentage}%"
 msgstr "{openDuelWonPercentage}%"
-
-#: src/ui/match/duels/opening-duels-stats/opening-duels-stats.tsx
-msgid "Opening duels won"
-msgstr "拿下首杀"
 
 #: src/ui/match/duels/opening-duels-stats/opening-duels-stats.tsx
 msgid "{openDuelLostPercentage}%"
@@ -10821,24 +11074,56 @@ msgid "Automatically analyze demos in these folders"
 msgstr "自动解析这些文件夹中的录像"
 
 #: src/ui/settings/folders/automatic-folder-analysis.tsx
-msgid "While the app is running, complete CS2 .dem files are imported with positions for habit analysis. New and existing files are checked every 5 seconds after they stop changing for 10 seconds. Progress appears in Analyses. Failed files are retried when they change, or you can select Analyze in Demos to retry manually. Extract downloaded archives first."
-msgstr "应用运行期间会导入完整的 CS2 .dem 文件，并记录位置以分析习惯。每 5 秒检查一次新旧文件，文件停止变化 10 秒后开始解析。可在“解析任务”中查看进度。失败文件发生变化后会重试，也可在录像列表中选择“解析”手动重试。下载的压缩包请先解压。"
+msgid "Import new recordings after downloads finish. Skip matches already in your library."
+msgstr "下载完成后自动导入新录像，跳过已入库的比赛。"
+
+#: src/ui/settings/folders/demo-archive-extraction-settings.tsx
+msgid "Could not save settings"
+msgstr "保存设置失败"
+
+#: src/ui/settings/folders/demo-archive-extraction-settings.tsx
+msgid "{count} demos in ZIP files · {size} MiB to extract"
+msgstr "ZIP 内有 {count} 份录像，解压约需 {size} MiB"
+
+#: src/ui/settings/folders/demo-archive-extraction-settings.tsx
+msgid "Save .dem files next to each ZIP and keep the originals."
+msgstr "解压到 ZIP 所在目录，保留原压缩包。"
+
+#: src/ui/settings/folders/demo-archive-extraction-settings.tsx
+msgid "Enable ZIP auto-import"
+msgstr "开启 ZIP 自动导入"
+
+#: src/ui/settings/folders/demo-archive-extraction-settings.tsx
+msgid "Later"
+msgstr "稍后"
 
 #: src/ui/settings/folders/demo-archive-extraction-settings.tsx
 msgid "Automatic demo extraction from archives"
 msgstr "自动从压缩包提取录像"
 
 #: src/ui/settings/folders/demo-archive-extraction-settings.tsx
-msgid "Automatically extract demos contained in archives found in your folders when scanning for demos. Extracted demos are placed next to their archive."
-msgstr "扫描录像时，自动提取文件夹中压缩包内的录像。提取的录像将保存在压缩包所在目录。"
-
-#: src/ui/settings/folders/demo-archive-extraction-settings.tsx
-msgid "Enabling automatic extraction has an impact on demo loading speed!"
-msgstr "启用自动解压会影响录像加载速度！"
+msgid "Keep the archive and save each .dem in the same folder. Existing files are skipped."
+msgstr "解压到原目录，保留压缩包，跳过已有的 .dem 文件。"
 
 #: src/ui/settings/folders/folders-settings.tsx
-msgid "Folders"
-msgstr "文件夹"
+msgid "Where are your demos saved?"
+msgstr "你的录像存在哪里？"
+
+#: src/ui/settings/folders/folders-settings.tsx
+msgid "Demo folders"
+msgstr "录像文件夹"
+
+#: src/ui/settings/folders/folders-settings.tsx
+msgid "Select one or more download folders from Perfect World or Steam."
+msgstr "选择完美平台或 Steam 的录像下载目录，可多选。"
+
+#: src/ui/settings/folders/folders-settings.tsx
+msgid "After the first import, enter your in-game name to find your matches."
+msgstr "首次导入后，输入游戏昵称即可找到自己的比赛。"
+
+#: src/ui/settings/folders/folders-settings.tsx
+msgid "Analysis performance and storage"
+msgstr "解析性能与存储"
 
 #: src/ui/settings/folders/include-sub-folders-switch.tsx
 msgid "Include subfolders"

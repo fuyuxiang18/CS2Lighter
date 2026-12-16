@@ -135,6 +135,252 @@ describe('public rating and RWS definitions', () => {
 });
 
 describe('per-demo round facts', () => {
+  it('restores missing objective actors from live events and preserves the RWS pool without any economy values', () => {
+    const data = fixture();
+    data.economies = data.economies.filter((entry) => ![mate, enemy2].includes(entry.player_steam_id));
+    data.rounds[0].end_reason = RoundEndReason.TargetBombed;
+    data.rounds[1].end_reason = RoundEndReason.BombDefused;
+    data.damages = [
+      damage(),
+      damage({
+        round_number: 2,
+        tick: 2200,
+        attacker_steam_id: enemy,
+        victim_steam_id: self,
+        attacker_side: TeamNumber.CT,
+        victim_side: TeamNumber.T,
+      }),
+    ];
+    data.plants = [
+      {
+        match_checksum: 'a',
+        round_number: 1,
+        tick: 1500,
+        planter_steam_id: mate,
+        is_planter_controlling_bot: false,
+      } as PersonalMatchInput['plants'][number],
+    ];
+    data.defuses = [
+      {
+        match_checksum: 'a',
+        round_number: 2,
+        tick: 2700,
+        defuser_steam_id: enemy2,
+        is_defuser_controlling_bot: false,
+      } as PersonalMatchInput['defuses'][number],
+    ];
+    const players = buildPersonalMatchStats(data);
+    expect(players.find((p) => p.steamId === mate)?.rounds).toMatchObject([
+      { bombPlants: 1, moneySpent: null, rws: 30, side: TeamNumber.T },
+    ]);
+    expect(players.find((p) => p.steamId === enemy2)?.rounds).toMatchObject([
+      { bombDefuses: 1, equipmentValue: null, rws: 30, side: TeamNumber.CT },
+    ]);
+    expect(players.find((p) => p.steamId === self)?.rounds[0].rws).toBe(70);
+    expect(players.find((p) => p.steamId === enemy)?.rounds[1].rws).toBe(70);
+    data.plants[0].tick = 1701;
+    data.defuses[0].is_defuser_controlling_bot = true;
+    expect(
+      buildPersonalMatchStats(data)
+        .filter((p) => [mate, enemy2].includes(p.steamId))
+        .every((p) => p.rounds.length === 0),
+    ).toBe(true);
+  });
+
+  it('keeps assist, flash and clutch participation when these are the only direct observations', () => {
+    const data = fixture();
+    data.economies = [];
+    data.kills = [kill({ assister_steam_id: mate, assister_side: TeamNumber.T, is_assisted_flash: true })];
+    data.clutches = [
+      {
+        match_checksum: 'a',
+        round_number: 1,
+        tick: 1600,
+        clutcher_steam_id: enemy2,
+        side: TeamNumber.CT,
+        opponent_count: 2,
+        won: false,
+      } as PersonalMatchInput['clutches'][number],
+    ];
+    data.blinds = [
+      {
+        match_checksum: 'a',
+        round_number: 2,
+        tick: 2200,
+        flasher_steam_id: self,
+        flashed_steam_id: enemy2,
+        flasher_side: TeamNumber.T,
+        flashed_side: TeamNumber.CT,
+        duration: 3,
+      } as PersonalMatchInput['blinds'][number],
+    ];
+    const players = buildPersonalMatchStats(data);
+    expect(players.find((p) => p.steamId === mate)?.rounds).toMatchObject([
+      { assists: 1, flashAssists: 1, kast: true },
+    ]);
+    expect(players.find((p) => p.steamId === enemy2)?.rounds).toMatchObject([
+      { clutchOpponents: 2 },
+      { roundNumber: 2, side: TeamNumber.CT },
+    ]);
+    expect(players.find((p) => p.steamId === self)?.rounds[1]).toMatchObject({ enemiesFlashed: 1, economyType: null });
+    data.kills[0].is_assister_controlling_bot = true;
+    data.clutches[0].tick = 1701;
+    data.blinds[0].is_flashed_controlling_bot = true;
+    expect(
+      buildPersonalMatchStats(data)
+        .filter((p) => [mate, enemy2].includes(p.steamId))
+        .every((p) => p.rounds.length === 0),
+    ).toBe(true);
+  });
+
+  it('recovers dropped last-round economy snapshots from direct combat, without inventing spending', () => {
+    const data = fixture();
+    data.economies = data.economies.filter((e) => e.round_number !== 2 || e.player_side !== TeamNumber.CT);
+    data.kills = [kill({ tick: 2230, round_number: 2 })];
+    data.damages = [damage({ tick: 2230, round_number: 2, health_damage: 150, victim_health: 25 })];
+    const facts = buildPersonalMatchStats(data);
+    const recovered = facts.find((p) => p.steamId === enemy)!;
+    expect(recovered.rounds[1]).toMatchObject({
+      deaths: 1,
+      openingDeath: true,
+      side: TeamNumber.CT,
+      economyType: null,
+      moneySpent: null,
+      equipmentValue: null,
+    });
+    expect(facts.find((p) => p.steamId === enemy2)!.rounds).toHaveLength(1);
+    expect(aggregatePersonalStats(facts, { steamId: enemy }).metrics).toMatchObject({
+      roundCount: 2,
+      economyRoundCount: 1,
+    });
+    expect(aggregatePersonalStats(facts, { steamId: self }).metrics).toMatchObject({ damage: 25, openingKills: 1 });
+    data.damages.push(damage({ tick: 2210, round_number: 2, victim_side: TeamNumber.T }));
+    expect(buildPersonalMatchStats(data).find((p) => p.steamId === enemy)!.rounds).toHaveLength(1);
+  });
+
+  it('ignores ambiguous sides, duplicate rounds, freeze events and malformed health', () => {
+    const data = fixture();
+    data.rounds.push({ ...data.rounds[1] });
+    data.economies.push({ ...data.economies[1], player_side: TeamNumber.CT });
+    data.kills = [
+      kill({ tick: 1099 }),
+      kill({ id: 10, tick: 1100 }),
+      kill({ id: 2, tick: 1100, killer_steam_id: mate, victim_steam_id: enemy2 }),
+    ];
+    data.damages = [
+      damage({ tick: 1090 }),
+      damage({ health_damage: NaN }),
+      damage({ victim_health: Infinity }),
+      damage({ victim_steam_id: self }),
+      damage({ health_damage: 99, victim_health: 35 }),
+      damage({ tick: NaN }),
+      damage({ attacker_side: TeamNumber.CT, victim_side: TeamNumber.T }),
+    ];
+    const facts = buildPersonalMatchStats(data);
+    expect(facts.find((p) => p.steamId === mate)!.rounds).toHaveLength(1);
+    expect(facts.find((p) => p.steamId === self)!).toMatchObject({ demoRoundCount: 2 });
+    expect(facts.find((p) => p.steamId === self)!.rounds[0]).toMatchObject({
+      kills: 1,
+      damage: 35,
+      openingKill: false,
+      rws: 100,
+      killTicks: [1100],
+    });
+    expect(facts.find((p) => p.steamId === enemy2)!.rounds[0].openingDeath).toBe(true);
+  });
+
+  it('keeps the inclusive five-second trade window on the live clock only', () => {
+    const data = fixture();
+    const original = kill({
+      killer_steam_id: enemy,
+      victim_steam_id: self,
+      killer_side: TeamNumber.CT,
+      victim_side: TeamNumber.T,
+    });
+    const response = kill({ id: 2, tick: 1520, killer_steam_id: mate });
+    data.kills = [response, original];
+    const first = buildPersonalMatchStats(data);
+    expect(first.find((p) => p.steamId === self)!.rounds[0]).toMatchObject({
+      tradeEligibleDeaths: 1,
+      tradeEligibleDeathTicks: [1200],
+      enemyDeathTicks: [1200],
+      tradedDeathTicks: [1200],
+      tradedDeaths: 1,
+      kast: true,
+    });
+    expect(first.find((p) => p.steamId === mate)!.rounds[0]).toMatchObject({
+      tradeKills: 1,
+      tradeKillTick: 1520,
+      firstKillTick: 1520,
+    });
+    response.tick++;
+    expect(buildPersonalMatchStats(data).find((p) => p.steamId === self)!.rounds[0].tradedDeaths).toBe(0);
+    original.tick = 1500;
+    response.tick = 1701;
+    expect(buildPersonalMatchStats(data).find((p) => p.steamId === mate)!.rounds[0]).toMatchObject({
+      tradeKills: 0,
+      kills: 1,
+    });
+    response.tick = 1600;
+    response.killer_steam_id = self;
+    expect(buildPersonalMatchStats(data).find((p) => p.steamId === self)!.rounds[0]).toMatchObject({
+      tradeKills: 0,
+      tradedDeaths: 0,
+    });
+  });
+
+  it('does not label friendly fire, after-round losses, lone survivors or posthumous kills as trade opportunities', () => {
+    const data = fixture();
+    const killed = kill({
+      killer_steam_id: enemy,
+      victim_steam_id: self,
+      killer_side: TeamNumber.CT,
+      victim_side: TeamNumber.T,
+    });
+    for (const kills of [
+      [kill({ killer_steam_id: mate, victim_steam_id: self, victim_side: TeamNumber.T })],
+      [{ ...killed, tick: 1701 }],
+      [{ ...killed, tick: 1150, victim_steam_id: mate }, killed],
+      [kill({ tick: 1150 }), killed],
+      [{ ...killed, is_killer_controlling_bot: true }],
+    ]) {
+      data.kills = kills;
+      const facts = buildPersonalMatchStats(data);
+      expect(facts.find((p) => p.steamId === self)!.rounds[0]).toMatchObject({
+        deaths: 1,
+        tradeEligibleDeaths: 0,
+        tradedDeaths: 0,
+      });
+      expect(aggregatePersonalStats(facts, { steamId: self }).analysis.survival.untradedDeathRounds.total).toBe(0);
+    }
+  });
+
+  it('preserves the objective bonus pool only for a recorded live objective on the correct side', () => {
+    const data = fixture();
+    data.rounds[0].end_reason = RoundEndReason.TargetBombed;
+    data.damages = [damage()];
+    data.plants = [
+      {
+        round_number: 1,
+        tick: 1701,
+        planter_steam_id: self,
+        is_planter_controlling_bot: false,
+      } as PersonalMatchInput['plants'][number],
+    ];
+    expect(buildPersonalMatchStats(data).find((p) => p.steamId === self)!.rounds[0]).toMatchObject({
+      bombPlants: 0,
+      rws: null,
+    });
+    data.plants[0].tick = 1200;
+    data.plants[0].planter_steam_id = enemy;
+    expect(buildPersonalMatchStats(data).find((p) => p.steamId === self)!.rounds[0].rws).toBeNull();
+    data.plants[0].planter_steam_id = self;
+    expect(buildPersonalMatchStats(data).find((p) => p.steamId === self)!.rounds[0]).toMatchObject({
+      bombPlants: 1,
+      plantTick: 1200,
+      rws: 100,
+    });
+  });
   it('persists exact eligible event ticks, keeping the earliest event despite unsorted rows', () => {
     const data = fixture();
     data.kills = [
@@ -297,7 +543,7 @@ describe('per-demo round facts', () => {
     expect(facts.find((player) => player.steamId === self)!.demoRoundCount).toBe(2);
   });
 
-  it('does not count an assist or invent a denominator round without a participation snapshot', () => {
+  it('requires a directly observed friendly assist to restore participation without an economy snapshot', () => {
     const data = fixture();
     data.economies = data.economies.filter((entry) => !(entry.player_steam_id === self && entry.round_number === 2));
     data.kills = [
@@ -310,8 +556,12 @@ describe('per-demo round facts', () => {
       }),
     ];
     const summary = aggregatePersonalStats(buildPersonalMatchStats(data), { steamId: self });
-    expect(summary.metrics).toMatchObject({ roundCount: 1, kills: 0, assists: 0, deaths: 0, kda: null });
-    expect(summary.analysis.output.killOrAssistRounds).toEqual({ count: 0, total: 1, percentage: 0 });
+    expect(summary.metrics).toMatchObject({ roundCount: 2, kills: 0, assists: 1, deaths: 0, kda: null });
+    expect(summary.analysis.output.killOrAssistRounds).toEqual({ count: 1, total: 2, percentage: 50 });
+    data.kills[0].assister_side = TeamNumber.UNASSIGNED;
+    const unverified = aggregatePersonalStats(buildPersonalMatchStats(data), { steamId: self });
+    expect(unverified.metrics).toMatchObject({ roundCount: 1, kills: 0, assists: 0, deaths: 0, kda: null });
+    expect(unverified.analysis.output.killOrAssistRounds).toEqual({ count: 0, total: 1, percentage: 0 });
   });
 
   it('keeps firearm shots distinct from damage events, grenade throws and controlled-bot fire', () => {

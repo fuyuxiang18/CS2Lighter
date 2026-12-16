@@ -6,7 +6,7 @@ export function FoldersList() {
   const folders = useFolders();
 
   return (
-    <div className="mt-8 flex flex-col gap-y-12">
+    <div className="flex flex-col gap-y-8">
       {folders.map((folder) => {
         return <FolderRow key={folder.path} folder={folder} />;
       })}

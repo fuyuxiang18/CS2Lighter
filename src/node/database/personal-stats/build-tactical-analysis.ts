@@ -1,6 +1,7 @@
 import { TeamNumber } from 'csdm/common/types/counter-strike';
 import type { PersonalMatchStats, PersonalRoundStats } from 'csdm/common/types/personal-stats';
 import type { TacticalAnalysis, TacticalScenario, TacticalScenarioCode } from 'csdm/common/types/tactical-analysis';
+import { newestFirst } from './round-samples';
 import { percent } from './personal-metrics';
 
 type Context = { match: PersonalMatchStats; round: PersonalRoundStats };
@@ -26,6 +27,11 @@ function hasOpeningTiming({ match, round }: Context): boolean {
     match.tickrate <= 0
   )
     return false;
+  if (round.roundEndTick !== undefined) {
+    if (round.roundEndTick < round.openingKillTick) return false;
+    const observedDeath = validTick(round.deathTick) && round.deathTick <= round.roundEndTick;
+    if (!observedDeath && round.roundEndTick - round.openingKillTick < 10 * match.tickrate) return false;
+  }
   // Missing death times cannot count as safely surviving the next ten seconds.
   return (
     (round.survived && round.deaths === 0) ||
@@ -38,7 +44,11 @@ function openingKill({ round }: Context) {
 }
 
 function openingDeath({ round }: Context) {
-  return round.openingDeath;
+  return (
+    round.openingDeath &&
+    (round.tradeEligibleDeaths === undefined ||
+      (round.openingDeathTick !== null && Boolean(round.tradeEligibleDeathTicks?.includes(round.openingDeathTick))))
+  );
 }
 
 function anyRound() {
@@ -46,11 +56,11 @@ function anyRound() {
 }
 
 function threwFlash({ round }: Context) {
-  return round.flashesThrown > 0;
+  return !round.shotsIncomplete && round.flashesThrown > 0;
 }
 
 function threwDamageUtility({ round }: Context) {
-  return round.heThrown + round.fireThrown > 0;
+  return !round.shotsIncomplete && round.heThrown + round.fireThrown > 0;
 }
 
 function planted({ round }: Context) {
@@ -107,6 +117,7 @@ const definitions: Definition[] = [
       !round.survived &&
       round.deathTick !== null &&
       round.openingKillTick !== null &&
+      (round.roundEndTick === undefined || round.deathTick <= round.roundEndTick) &&
       round.deathTick - round.openingKillTick <= 10 * match.tickrate,
     eventTick: openingTick,
   },
@@ -126,16 +137,19 @@ const definitions: Definition[] = [
     code: 'trade-kill-round',
     eligible: anyRound,
     matches: ({ round }) => round.tradeKills > 0,
+    eventTick: (round) => round.tradeKillTick ?? null,
   },
   {
     code: 'flash-assist-round',
     eligible: anyRound,
     matches: ({ round }) => round.flashAssists > 0,
+    eventTick: (round) => round.flashAssistTick ?? null,
   },
   {
     code: 'flash-without-long-enemy-blind',
     eligible: threwFlash,
     matches: ({ round }) => round.enemiesFlashed === 0,
+    eventTick: (round) => round.flashThrowTick ?? null,
   },
   {
     code: 'teammate-flash-round',
@@ -147,14 +161,26 @@ const definitions: Definition[] = [
     code: 'damage-utility-hit',
     eligible: threwDamageUtility,
     matches: ({ round }) => round.utilityDamage > 0,
+    eventTick: (round) => round.utilityDamageTick ?? null,
   },
   {
     code: 'damage-utility-no-damage',
     eligible: threwDamageUtility,
     matches: ({ round }) => round.utilityDamage === 0,
+    eventTick: (round) => round.utilityThrowTick ?? null,
   },
-  { code: 'personal-plant-won', eligible: planted, matches: ({ round }) => round.won },
-  { code: 'personal-plant-lost', eligible: planted, matches: ({ round }) => !round.won },
+  {
+    code: 'personal-plant-won',
+    eligible: planted,
+    eventTick: (round) => round.plantTick ?? null,
+    matches: ({ round }) => round.won,
+  },
+  {
+    code: 'personal-plant-lost',
+    eligible: planted,
+    eventTick: (round) => round.plantTick ?? null,
+    matches: ({ round }) => !round.won,
+  },
   {
     code: 'clutch-1v1',
     eligible: clutch,
@@ -169,7 +195,12 @@ const definitions: Definition[] = [
     eventTick: clutchTick,
     won: (round) => round.clutchWon,
   },
-  { code: 'low-equipment-damage', eligible: lowEquipment, matches: ({ round }) => round.damage > 0 },
+  {
+    code: 'low-equipment-damage',
+    eligible: lowEquipment,
+    eventTick: (round) => round.firstDamageTick ?? null,
+    matches: ({ round }) => round.damage > 0,
+  },
   { code: 'low-equipment-no-damage', eligible: lowEquipment, matches: ({ round }) => round.damage === 0 },
 ];
 
@@ -207,7 +238,7 @@ function evidence(contexts: Context[], definition: Definition): TacticalScenario
 export function buildTacticalAnalysis(matches: PersonalMatchStats[]): TacticalAnalysis {
   const contexts = matches
     .filter((match) => match.ratingEligible)
-    .toSorted((a, b) => b.date.localeCompare(a.date) || a.checksum.localeCompare(b.checksum))
+    .toSorted(newestFirst)
     .flatMap((match) =>
       match.rounds
         .filter((round) => round.side === TeamNumber.T || round.side === TeamNumber.CT)

@@ -1,51 +1,41 @@
 import { db } from 'csdm/node/database/database';
 import { TeamNumber } from 'csdm/common/types/counter-strike';
 import type { DemoCacheMatch, CachedPlayerHabits } from 'csdm/common/types/demo-data-cache';
-import { createHabitsAccumulator } from 'csdm/node/database/habits/aggregate-habits';
+import type { PersonalMatchStats } from 'csdm/common/types/personal-stats';
+import { computePersonalMatchStats } from 'csdm/node/database/personal-stats/compute-personal-match-stats';
+import { createHabitsAccumulator, type HabitsPositionSample } from 'csdm/node/database/habits/aggregate-habits';
 import { fetchKills } from 'csdm/node/database/kills/fetch-kills';
 import { sql } from 'kysely';
-import { hasPackedPositions, readPositionRows } from 'csdm/node/database/player-position/read-position-rows';
+import { hasPackedPositions, readHabitPositions } from 'csdm/node/database/player-position/read-position-rows';
 
 export async function buildDemoHabits(
   match: DemoCacheMatch,
   signal?: AbortSignal,
+  metrics?: PersonalMatchStats[],
 ): Promise<Record<string, CachedPlayerHabits>> {
   signal?.throwIfAborted();
-  const players = await db
-    .selectFrom('players')
-    .select('steam_id')
-    .where('match_checksum', '=', match.checksum)
-    .distinct()
-    .execute();
+  const players = metrics ?? (await computePersonalMatchStats(match.checksum));
+  signal?.throwIfAborted();
   const kills = await fetchKills(match.checksum);
   const result: Record<string, CachedPlayerHabits> = {};
-  const allRounds = await db
-    .selectFrom('rounds as r')
-    .innerJoin('player_economies as e', (join) =>
-      join.onRef('e.match_checksum', '=', 'r.match_checksum').onRef('e.round_number', '=', 'r.number'),
-    )
-    .select([
-      'e.player_steam_id as playerSteamId',
-      'r.number',
-      'r.freeze_time_end_tick as freezeEndTick',
-      'r.end_tick as endTick',
-      'e.player_side as side',
-    ])
-    .where('r.match_checksum', '=', match.checksum)
-    .distinct()
-    .execute();
-  type Position = {
-    playerSteamId: string;
-    roundNumber: number;
-    tick: number;
-    side: TeamNumber;
-    isAlive: boolean;
-    x: number;
-    y: number;
-    z: number;
-  };
-  const remaining = new Set(players.map((player) => player.steam_id));
-  function addPlayer(steamId: string, positions: Position[]) {
+  const allRounds = players.flatMap((player) =>
+    player.rounds.flatMap((round) =>
+      round.roundEndTick === undefined
+        ? []
+        : [
+            {
+              playerSteamId: player.steamId,
+              number: round.roundNumber,
+              freezeEndTick: round.startTick,
+              endTick: round.roundEndTick,
+              side: round.side,
+            },
+          ],
+    ),
+  );
+  type Position = HabitsPositionSample & { playerSteamId: string };
+  const remaining = new Set(players.map((player) => player.steamId));
+  function addPlayer(steamId: string, positions: HabitsPositionSample[]) {
     const rounds = allRounds.filter((round) => round.playerSteamId === steamId);
     const input = { ...match, rounds, positions, kills };
     const all = createHabitsAccumulator(steamId, undefined, [match.mapName]);
@@ -57,35 +47,10 @@ export async function buildDemoHabits(
     result[steamId] = { all: all.summary, t: t.summary, ct: ct.summary };
     remaining.delete(steamId);
   }
-  if (await hasPackedPositions(match.checksum)) {
-    // Read one player's round at a time; packed storage never expands an entire match in memory.
+  if ((metrics && metrics.length <= 4) || (await hasPackedPositions(match.checksum))) {
     for (const steamId of remaining) {
-      signal?.throwIfAborted();
-      const positions: Position[] = [];
-      const roundNumbers = [
-        ...new Set(allRounds.filter((round) => round.playerSteamId === steamId).map((round) => round.number)),
-      ].sort((a, b) => a - b);
-      for (const roundNumber of roundNumbers) {
-        const rows = await readPositionRows({ checksum: match.checksum, roundNumber, steamId, signal });
-        const seen = new Set<number>();
-        // Original CSV order is the tie-break for duplicate snapshots, matching legacy cursor id ordering.
-        rows.sort((a, b) => a.tick - b.tick || (BigInt(a.id) < BigInt(b.id) ? -1 : 1));
-        for (const row of rows) {
-          if (seen.has(row.tick)) continue;
-          seen.add(row.tick);
-          positions.push({
-            playerSteamId: steamId,
-            roundNumber,
-            tick: row.tick,
-            side: row.side,
-            isAlive: row.is_alive,
-            x: row.x,
-            y: row.y,
-            z: row.z,
-          });
-        }
-      }
-      addPlayer(steamId, positions);
+      const rounds = allRounds.filter((round) => round.playerSteamId === steamId).map((round) => round.number);
+      addPlayer(steamId, await readHabitPositions(match.checksum, steamId, rounds, signal));
     }
     return result;
   }

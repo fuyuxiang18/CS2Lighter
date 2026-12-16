@@ -1,5 +1,11 @@
 export const RoutePath = {
   Habits: '/habits',
+  HabitsStats: '/habits/stats',
+  HabitsDeaths: '/habits/deaths',
+  HabitsDuels: '/habits/duels',
+  HabitsStyle: '/habits/style',
+  HabitsProgress: '/habits/progress',
+  HabitsPatterns: '/habits/patterns',
   HabitsMaps: '/habits/maps',
   HabitsMatches: '/habits/matches',
   RecordingQueue: '/recording-queue',

@@ -1,3 +1,4 @@
+import { playerLibrary, newestFirst } from './round-samples';
 import { TeamNumber } from 'csdm/common/types/counter-strike';
 import type {
   FetchPersonalStatsPayload,
@@ -14,11 +15,7 @@ export function aggregatePersonalStats(
   payload: FetchPersonalStatsPayload,
   availableMatches?: number,
 ): PersonalStatsSummary {
-  const all = [
-    ...new Map(
-      input.filter((match) => match.steamId === payload.steamId).map((match) => [match.checksum, match]),
-    ).values(),
-  ];
+  const all = playerLibrary(input, payload.steamId);
   const matches = all
     .filter(
       (match) =>
@@ -29,7 +26,7 @@ export function aggregatePersonalStats(
       rounds: match.rounds.filter((round) => payload.side === undefined || payload.side === round.side),
     }))
     .filter((match) => match.rounds.length > 0)
-    .sort((a, b) => b.date.localeCompare(a.date) || a.checksum.localeCompare(b.checksum));
+    .sort(newestFirst);
   const wins = matches.filter((match) => match.result === 'win').length;
   const losses = matches.filter((match) => match.result === 'loss').length;
   const ties = matches.filter((match) => match.result === 'tie').length;

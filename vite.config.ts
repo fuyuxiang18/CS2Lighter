@@ -320,6 +320,8 @@ export default defineConfig({
     singleQuote: true,
     printWidth: 120,
     ignorePatterns: [
+      // Git symlink to AGENTS.md. Windows checkouts can materialize this as a one-line path.
+      'CLAUDE.md',
       'node_modules',
       'pnpm-lock.yaml',
       'build',

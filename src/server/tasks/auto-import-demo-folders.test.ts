@@ -10,9 +10,16 @@ const mocks = vi.hoisted(() => ({
   move: vi.fn(),
   glob: vi.fn(),
   complete: vi.fn(),
+  listArchive: vi.fn(),
+  extractArchive: vi.fn(),
+  checksums: vi.fn(),
   demo: vi.fn(),
   incomplete: new Map<string, { checksum: string; demoPath: string; startedAt: string; status: 'failed' }>(),
-  settings: { folders: [{ path: '/library', includeSubFolders: true }], analyze: { autoAnalyzeFolders: true } },
+  settings: {
+    folders: [{ path: '/library', includeSubFolders: true }],
+    analyze: { autoAnalyzeFolders: true },
+    autoExtractDemosFromArchives: [] as string[],
+  },
   analyses: [] as Analysis[],
   add: vi.fn(),
   completion: undefined as ((analysis: Analysis) => void) | undefined,
@@ -37,7 +44,11 @@ vi.mock('csdm/node/database/matches/match-import-state', () => ({
   isMatchImportActive: () => false,
 }));
 vi.mock('csdm/node/demo/has-complete-source2-demo', () => ({ hasCompleteSource2Demo: mocks.complete }));
-vi.mock('csdm/node/database/matches/fetch-match-checksums', () => ({ fetchMatchChecksums: () => Promise.resolve([]) }));
+vi.mock('csdm/node/demo/demo-archive-extraction', () => ({
+  getDemosToExtractFromArchive: mocks.listArchive,
+  extractDemosFromArchive: mocks.extractArchive,
+}));
+vi.mock('csdm/node/database/matches/fetch-match-checksums', () => ({ fetchMatchChecksums: mocks.checksums }));
 vi.mock('csdm/node/database/database', () => ({ isDatabaseConnected: () => true }));
 vi.mock('csdm/server/update-maintenance', () => ({ isUpdateMaintenance: () => false }));
 vi.mock('csdm/node/demo-cache/demo-cache-service', () => ({
@@ -67,7 +78,11 @@ beforeEach(async () => {
   vi.useFakeTimers();
   vi.setSystemTime(0);
   vi.clearAllMocks();
-  mocks.settings = { folders: [{ path: '/library', includeSubFolders: true }], analyze: { autoAnalyzeFolders: true } };
+  mocks.settings = {
+    folders: [{ path: '/library', includeSubFolders: true }],
+    analyze: { autoAnalyzeFolders: true },
+    autoExtractDemosFromArchives: [],
+  };
   mocks.analyses = [];
   mocks.incomplete.clear();
   mocks.demo.mockImplementation((filePath: string) => Promise.resolve({ filePath, checksum: 'a11ce' }));
@@ -75,6 +90,12 @@ beforeEach(async () => {
   mocks.stat.mockResolvedValue({ size: 100, mtimeMs: 0, isFile: () => true });
   mocks.readJson.mockRejectedValue({ code: 'ENOENT' });
   mocks.complete.mockResolvedValue(true);
+  mocks.checksums.mockResolvedValue([]);
+  mocks.listArchive.mockResolvedValue([{ destinationPath: '/library/one.dem', entryName: 'one.dem', size: 500 }]);
+  mocks.extractArchive.mockImplementation(() => {
+    mocks.glob.mockResolvedValue(['/library/one.zip', '/library/one.dem']);
+    return Promise.resolve();
+  });
   mocks.add.mockImplementation((demos: { filePath: string; checksum: string }[]) => {
     mocks.analyses.push(...demos.map((demo) => ({ demoPath: demo.filePath, demoChecksum: demo.checksum }) as Analysis));
     return Promise.resolve();
@@ -90,6 +111,110 @@ afterEach(() => {
 });
 
 describe('automatic folder import progress', () => {
+  it('does not strand waiting ZIP tasks after a failed database preflight', async () => {
+    mocks.settings.autoExtractDemosFromArchives.push('zip');
+    mocks.glob.mockResolvedValue(['/library/one.zip']);
+    mocks.checksums.mockRejectedValueOnce(new Error('offline'));
+    watcher.startAutoImportDemoFolders();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(progress.snapshot()).toMatchObject({ waiting: 0, isBlocking: false });
+    expect(mocks.extractArchive).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(mocks.add).toHaveBeenCalledTimes(1);
+  });
+
+  it('respects disabling ZIP while the extraction was running', async () => {
+    mocks.settings.autoExtractDemosFromArchives.push('zip');
+    mocks.glob.mockResolvedValue(['/library/one.zip']);
+    mocks.extractArchive.mockImplementationOnce(() => {
+      mocks.settings.autoExtractDemosFromArchives = [];
+      return Promise.resolve();
+    });
+    watcher.startAutoImportDemoFolders();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(mocks.add).not.toHaveBeenCalled();
+    expect(progress.snapshot().isBlocking).toBe(false);
+  });
+
+  it('removes an obsolete ZIP failure even when a separate analysis keeps the batch open', async () => {
+    mocks.settings.autoExtractDemosFromArchives.push('zip');
+    mocks.glob.mockResolvedValue(['/library/one.zip', '/library/other.dem']);
+    mocks.extractArchive.mockRejectedValueOnce(new Error('Insufficient space'));
+    watcher.startAutoImportDemoFolders();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(progress.snapshot()).toMatchObject({ failed: 1, pending: 1 });
+    mocks.glob.mockResolvedValue(['/library/other.dem']);
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(progress.snapshot()).toMatchObject({ failed: 0, pending: 1 });
+  });
+
+  it('never rereads a duplicate while the first recording is still being analyzed', async () => {
+    mocks.glob.mockResolvedValue(['/library/one.dem', '/library/nested/copy.dem']);
+    watcher.startAutoImportDemoFolders();
+    await vi.advanceTimersByTimeAsync(35000);
+    expect(mocks.add).toHaveBeenCalledTimes(1);
+    expect(mocks.complete).toHaveBeenCalledTimes(2);
+    expect(progress.snapshot()).toMatchObject({ pending: 1, skipped: 1 });
+  });
+
+  it('does not retry a removed folder or excluded subfolder', async () => {
+    mocks.glob.mockResolvedValue(['/library/one.dem', '/library/nested/copy.dem']);
+    mocks.complete.mockResolvedValue(false);
+    watcher.startAutoImportDemoFolders();
+    await vi.advanceTimersByTimeAsync(10000);
+    expect(progress.snapshot().failed).toBe(2);
+    mocks.settings.folders[0].includeSubFolders = false;
+    mocks.complete.mockResolvedValue(true);
+    await watcher.retryFailedImports();
+    expect(mocks.complete).toHaveBeenCalledTimes(3);
+    expect(mocks.add).toHaveBeenCalledTimes(1);
+    expect(progress.snapshot()).toMatchObject({ pending: 1, skipped: 1 });
+  });
+
+  it('does not override a later cancellation when retrying old failures', async () => {
+    mocks.complete.mockResolvedValue(false);
+    watcher.startAutoImportDemoFolders();
+    await vi.advanceTimersByTimeAsync(10000);
+    const controls = await import('../import-queue-control');
+    await controls.suppressDemoImport('/library/other.dem', 'a11ce');
+    mocks.complete.mockResolvedValue(true);
+    await watcher.retryFailedImports();
+    expect(mocks.add).not.toHaveBeenCalled();
+    expect(progress.snapshot()).toMatchObject({ skipped: 1, isBlocking: false });
+  });
+
+  it('offers a ZIP without writing, then extracts and queues its DEM once after opt-in', async () => {
+    mocks.glob.mockResolvedValue(['/library/one.zip']);
+    watcher.startAutoImportDemoFolders();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(progress.snapshot()).toMatchObject({ total: 0, zipOffer: { count: 1, bytes: 500 } });
+    expect(mocks.extractArchive).not.toHaveBeenCalled();
+    mocks.settings.autoExtractDemosFromArchives.push('zip');
+    await vi.advanceTimersByTimeAsync(20000);
+    expect(progress.snapshot()).toMatchObject({ total: 1, pending: 1, skipped: 0, zipOffer: undefined });
+    expect(mocks.listArchive).toHaveBeenCalledTimes(1);
+    expect(mocks.extractArchive).toHaveBeenCalledTimes(1);
+    expect(mocks.add).toHaveBeenCalledTimes(1);
+  });
+
+  it('waits for archive stability and retries a failed extraction without feeding ZIP bytes to the demo parser', async () => {
+    mocks.settings.autoExtractDemosFromArchives.push('zip');
+    mocks.glob.mockResolvedValue(['/library/one.zip']);
+    mocks.extractArchive.mockRejectedValueOnce(new Error('No disk space'));
+    watcher.startAutoImportDemoFolders();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(progress.snapshot().checkingArchives).toBe(1);
+    expect(mocks.extractArchive).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(15000);
+    expect(mocks.extractArchive).toHaveBeenCalledTimes(1);
+    expect(progress.snapshot()).toMatchObject({ failed: 1, isBlocking: false, failures: [{ reason: 'archive' }] });
+    expect(mocks.complete).not.toHaveBeenCalled();
+    await watcher.retryFailedImports();
+    expect(mocks.extractArchive).toHaveBeenCalledTimes(2);
+    expect(mocks.complete).toHaveBeenCalledTimes(1);
+    expect(mocks.complete.mock.calls[0][0]).toMatch(/one\.dem$/);
+    expect(progress.snapshot()).toMatchObject({ total: 1, pending: 1, failed: 0 });
+  });
   it('discovers the startup batch before parsing and keeps a duplicate copy out of the queue', async () => {
     mocks.glob.mockResolvedValue(['/library/one.dem', '/library/nested/copy.dem']);
     watcher.startAutoImportDemoFolders();

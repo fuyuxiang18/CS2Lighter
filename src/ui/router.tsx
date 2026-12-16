@@ -50,9 +50,7 @@ import { RecordingQueuePage } from 'csdm/ui/habits/recording-queue-page';
 export const router = createHashRouter(
   createRoutesFromElements(
     <Route path="/" element={<Root />} errorElement={<ErrorBoundary />}>
-      <Route path={RoutePath.Habits} element={<HabitsDashboard />} />
-      <Route path={RoutePath.HabitsMaps} element={<HabitsDashboard />} />
-      <Route path={RoutePath.HabitsMatches} element={<HabitsDashboard />} />
+      <Route path={`${RoutePath.Habits}/:section?`} element={<HabitsDashboard />} />
       <Route path={RoutePath.RecordingQueue} element={<RecordingQueuePage />} />
       <Route path={RoutePath.Matches} element={<Matches />} />
       <Route path={`${RoutePath.Matches}/:checksum`} element={<MatchLoader />}>

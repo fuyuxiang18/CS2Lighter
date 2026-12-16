@@ -3,10 +3,24 @@ import path from 'node:path';
 import os from 'node:os';
 import zlib from 'node:zlib';
 import fs from 'node:fs/promises';
+import { ZipArchive } from 'archiver';
 import { extractDemosFromArchive, getDemosToExtractFromArchive } from './demo-archive-extraction';
 
 describe('Demo archive extraction', () => {
   const demoContent = 'PBDEMS2 fake demo content';
+
+  async function zipBytes() {
+    const zip = new ZipArchive({ store: true });
+    const chunks: Buffer[] = [];
+    zip.on('data', (chunk: Buffer) => chunks.push(chunk));
+    const date = new Date('2026-12-14T01:04:24Z');
+    zip.append(demoContent, { name: 'demo/match.dem', date });
+    zip.append('unrelated', { name: 'demo/notes.txt', date });
+    zip.append('new metadata', { name: 'demo/match.dem.info', date });
+    zip.append('duplicate', { name: 'other/match.dem', date });
+    await zip.finalize();
+    return Buffer.concat(chunks);
+  }
 
   // Creates the archive in a temporary folder deleted once the test is done, whether it succeeded or not.
   async function withArchive(fileName: string, bytes: Buffer, test: (archivePath: string) => Promise<void>) {
@@ -31,6 +45,47 @@ describe('Demo archive extraction', () => {
       // Then
       expect(demosToExtract).toHaveLength(1);
       expect(demosToExtract[0].destinationPath).toBe(archivePath.slice(0, -'.zst'.length));
+    });
+  });
+
+  it('flattens a ZIP once, preserves the original demo date and never overwrites adjacent metadata', async () => {
+    await withArchive('完美.ZIP', await zipBytes(), async (archivePath) => {
+      const entries = await getDemosToExtractFromArchive(archivePath);
+      expect(entries).toHaveLength(1);
+      const destination = entries[0].destinationPath;
+      expect(entries[0].size).toBe(Buffer.byteLength(demoContent));
+      await fs.writeFile(destination + '.info', 'existing metadata');
+      await extractDemosFromArchive(archivePath, entries);
+      expect(await fs.readFile(destination, 'utf8')).toBe(demoContent);
+      expect((await fs.stat(destination)).mtime).toEqual(new Date(2026, 11, 14, 1, 4, 24));
+      expect(await fs.readFile(destination + '.info', 'utf8')).toBe('existing metadata');
+      expect(await getDemosToExtractFromArchive(archivePath)).toEqual([]);
+      expect(await fs.readdir(path.dirname(archivePath))).toHaveLength(3);
+    });
+  });
+
+  it('leaves no output after a ZIP checksum mismatch and keeps pre-existing adjacent files', async () => {
+    const bytes = await zipBytes();
+    const contentOffset = bytes.indexOf(demoContent);
+    expect(contentOffset).toBeGreaterThan(0);
+    bytes[contentOffset] ^= 1;
+    await withArchive('bad.zip', bytes, async (archivePath) => {
+      const entries = await getDemosToExtractFromArchive(archivePath);
+      const destination = entries[0].destinationPath;
+      await fs.writeFile(destination + '.info', 'keep');
+      await expect(extractDemosFromArchive(archivePath, entries)).rejects.toThrow();
+      expect(await fs.readFile(destination + '.info', 'utf8')).toBe('keep');
+      expect(await fs.readdir(path.dirname(archivePath))).toHaveLength(2);
+    });
+  });
+
+  it('does not replace a demo created between scanning and extracting a ZIP', async () => {
+    await withArchive('a.zip', await zipBytes(), async (archivePath) => {
+      const entries = await getDemosToExtractFromArchive(archivePath);
+      await fs.writeFile(entries[0].destinationPath, 'user data');
+      await extractDemosFromArchive(archivePath, entries);
+      expect(await fs.readFile(entries[0].destinationPath, 'utf8')).toBe('user data');
+      expect(await fs.readdir(path.dirname(archivePath))).toHaveLength(2);
     });
   });
 

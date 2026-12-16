@@ -68,6 +68,29 @@ function damage(change: Partial<DamageRow> = {}): DamageRow {
 }
 
 describe('complete review encounters', () => {
+  it('does not let warmup or incomplete round economy rows conceal a missing live round snapshot', () => {
+    const input = fixture();
+    input.players!.push({ match_checksum: 'a', steam_id: steamId, name: 'Self' });
+    input.participation = [{ match_checksum: 'a', round_number: 0, player_side: TeamNumber.T }];
+    input.kills = [kill()];
+    expect(buildReviewDuels(input, { steamId })).toMatchObject({ total: 1, openingKills: 1 });
+  });
+
+  it('uses the same participation and live-clock boundaries as personal metrics, including missing end-game snapshots', () => {
+    const data = fixture();
+    data.rounds[0].freeze_time_end_tick = 2000;
+    data.kills = [kill({ id: 1, tick: 1999, killer_steam_id: teammate }), kill({ id: 2, tick: 2100 })];
+    data.damages = [damage({ tick: 1999 }), damage({ tick: 2100 }), damage({ tick: 2200, victim_health: Infinity })];
+    data.players!.push({ match_checksum: 'a', steam_id: steamId, name: 'Self' });
+    data.participation = [];
+    const page = buildReviewDuels(data, { steamId });
+    expect(page).toMatchObject({ openingKills: 1, total: 1 });
+    expect(page.events[0]).toMatchObject({ eventTick: 2100, startTick: 2000, damageGiven: 30 });
+    data.participation = [{ match_checksum: 'a', round_number: 1, player_side: TeamNumber.CT }];
+    expect(buildReviewDuels(data, { steamId }).total).toBe(0);
+    data.participation.push({ ...data.participation[0], player_side: TeamNumber.T });
+    expect(buildReviewDuels(data, { steamId }).total).toBe(0);
+  });
   it('respects real tickrate and extends a killing encounter to include its earlier damage without duplication', () => {
     const input = fixture(128);
     input.kills = [kill()];

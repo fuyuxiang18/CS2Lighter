@@ -2,7 +2,7 @@
 
 This read-only Go executable extracts requested demo tick windows for local evidence analysis. It does not start CS2, connect to a database, download demos, or write exports. The app supplies one JSON request on stdin and consumes NDJSON on stdout. Diagnostics go to stderr. The parent process cancels work by terminating this child.
 
-The helper pins demoinfocs to `v4.5.2-0.20260909182438-8e1342e6585c`. Build with the Go version declared in `go.mod` or newer, without CGO:
+The helper and the Windows analyzer pin demoinfocs to `v4.5.2-0.20261122234809-b7de0dd59922`. Build with the Go version declared in `go.mod` or newer, without CGO:
 
 ```powershell
 $env:CGO_ENABLED = '0'

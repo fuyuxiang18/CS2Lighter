@@ -1,26 +1,37 @@
-import { TeamNumber } from 'csdm/common/types/counter-strike';
 import type { ReviewDuel, ReviewDuelsPage, ReviewDuelsPayload } from 'csdm/common/types/review-duels';
 import type { KillRow } from '../kills/kill-table';
 import type { DamageRow } from '../damages/damage-table';
 import type { RoundRow } from '../rounds/round-table';
 
+import {
+  actualDamage,
+  compareEvents,
+  completedRound,
+  enemyKill,
+  playingSide as isSide,
+  liveStart,
+  officialEnd,
+  recordedTick,
+  combatParticipation,
+  type roundClockColumns,
+  type killColumns,
+  type damageColumns,
+} from 'csdm/node/database/personal-stats/combat-events';
+
 type DuelMatch = { checksum: string; map_name: string; date: Date | string; tickrate: number };
 type Input = {
   matches: DuelMatch[];
-  kills: KillRow[];
-  damages: DamageRow[];
-  rounds: RoundRow[];
+  kills: Pick<KillRow, (typeof killColumns)[number] | 'match_checksum' | 'killer_name' | 'victim_name'>[];
+  damages: Pick<DamageRow, (typeof damageColumns)[number] | 'match_checksum' | 'frame' | 'id'>[];
+  rounds: Pick<RoundRow, (typeof roundClockColumns)[number] | 'match_checksum'>[];
   players?: { match_checksum: string; steam_id: string; name: string }[];
   participation?: { match_checksum: string; round_number: number; player_side: number }[];
 };
-function isSide(side: number): side is 2 | 3 {
-  return side === TeamNumber.T || side === TeamNumber.CT;
-}
-function compareEvents(a: KillRow | DamageRow, b: KillRow | DamageRow) {
-  return a.tick - b.tick || a.frame - b.frame || String(a.id).localeCompare(String(b.id), undefined, { numeric: true });
+export function buildReviewDuels(input: Input, payload: ReviewDuelsPayload): ReviewDuelsPage {
+  return pageDuels(collectDuels(input, payload.steamId), payload);
 }
 
-export function buildReviewDuels(input: Input, payload: ReviewDuelsPayload): ReviewDuelsPage {
+export function collectDuels(input: Input, steamId: string): ReviewDuel[] {
   const matches = new Map(
     input.matches
       .filter((match) => Number.isFinite(match.tickrate) && match.tickrate > 0)
@@ -28,42 +39,36 @@ export function buildReviewDuels(input: Input, payload: ReviewDuelsPayload): Rev
   );
   const rounds = new Map(
     input.rounds
-      .filter(
-        (round) =>
-          matches.has(round.match_checksum) &&
-          round.number > 0 &&
-          round.end_tick > round.start_tick &&
-          isSide(round.winner_side),
-      )
+      .filter((round) => matches.has(round.match_checksum) && completedRound(round))
       .map((round) => [`${round.match_checksum}:${round.number}`, round]),
   );
-  const participating =
-    input.participation === undefined
-      ? undefined
-      : new Set(
-          input.participation
-            .filter((item) => isSide(item.player_side))
-            .map((item) => `${item.match_checksum}:${item.round_number}`),
-        );
+  const participating = new Map<string, number | null>();
+  for (const item of input.participation ?? []) {
+    if (!isSide(item.player_side)) continue;
+    const key = `${item.match_checksum}:${item.round_number}`;
+    if (!rounds.has(key)) continue;
+    const previous = participating.get(key);
+    participating.set(key, previous === undefined || previous === item.player_side ? item.player_side : null);
+  }
   const firstKills = new Set<string>();
   const openingIds = new Set<string>();
   const names = new Map(
     (input.players ?? []).map((player) => [`${player.match_checksum}:${player.steam_id}`, player.name]),
   );
+  if (input.participation && participating.size < rounds.size) {
+    for (const observed of combatParticipation(input, steamId)) {
+      const key = `${observed.match_checksum}:${observed.round_number}`;
+      if (!participating.has(key) && names.has(`${observed.match_checksum}:${steamId}`)) {
+        participating.set(key, observed.player_side);
+      }
+    }
+  }
   const validKills = input.kills
     .filter((kill) => {
       if (kill.killer_name) names.set(`${kill.match_checksum}:${kill.killer_steam_id}`, kill.killer_name);
       if (kill.victim_name) names.set(`${kill.match_checksum}:${kill.victim_steam_id}`, kill.victim_name);
       const round = rounds.get(`${kill.match_checksum}:${kill.round_number}`);
-      return (
-        round &&
-        isSide(kill.killer_side) &&
-        isSide(kill.victim_side) &&
-        kill.killer_side !== kill.victim_side &&
-        kill.killer_steam_id !== kill.victim_steam_id &&
-        kill.tick >= round.start_tick &&
-        kill.tick <= Math.max(round.end_tick, round.end_officially_tick)
-      );
+      return round && enemyKill(kill) && recordedTick(round, kill.tick);
     })
     .toSorted(compareEvents);
   for (const kill of validKills) {
@@ -76,22 +81,19 @@ export function buildReviewDuels(input: Input, payload: ReviewDuelsPayload): Rev
   }
   const events: ReviewDuel[] = [];
   const killEvents = new Map<string, ReviewDuel>();
-  const pairKills = new Map<string, KillRow[]>();
+  const pairKills = new Map<string, Input['kills']>();
   const base = (checksum: string, roundNumber: number, tick: number, lastTick = tick) => {
     const match = matches.get(checksum)!;
     const round = rounds.get(`${checksum}:${roundNumber}`)!;
-    const endTick = Math.min(
-      Math.max(round.end_tick, round.end_officially_tick),
-      Math.ceil(lastTick + 4 * match.tickrate),
-    );
+    const endTick = Math.min(officialEnd(round), Math.ceil(lastTick + 4 * match.tickrate));
     return {
       checksum,
-      steamId: payload.steamId,
+      steamId,
       mapName: match.map_name,
       date: new Date(match.date).toISOString(),
       roundNumber,
       startTick: Math.max(
-        round.start_tick,
+        liveStart(round),
         Math.floor(tick - 8 * match.tickrate),
         endTick - Math.floor(45 * match.tickrate),
       ),
@@ -100,12 +102,12 @@ export function buildReviewDuels(input: Input, payload: ReviewDuelsPayload): Rev
     };
   };
   for (const kill of validKills) {
-    const won = kill.killer_steam_id === payload.steamId;
-    if (!won && kill.victim_steam_id !== payload.steamId) continue;
+    const won = kill.killer_steam_id === steamId;
+    if (!won && kill.victim_steam_id !== steamId) continue;
     if ((won && kill.is_killer_controlling_bot) || (!won && kill.is_victim_controlling_bot)) continue;
-    if (participating && !participating.has(`${kill.match_checksum}:${kill.round_number}`)) continue;
     const side = won ? kill.killer_side : kill.victim_side;
-    if (!isSide(side) || (payload.side !== undefined && side !== payload.side)) continue;
+    if (input.participation && participating.get(`${kill.match_checksum}:${kill.round_number}`) !== side) continue;
+    if (!isSide(side)) continue;
     const opponentId = won ? kill.victim_steam_id : kill.killer_steam_id;
     const key = `${kill.match_checksum}:${kill.round_number}:${opponentId}`;
     pairKills.set(key, [...(pairKills.get(key) ?? []), kill]);
@@ -138,14 +140,14 @@ export function buildReviewDuels(input: Input, payload: ReviewDuelsPayload): Rev
   };
   const groups = new Map<string, Encounter[]>();
   for (const damage of input.damages.toSorted(compareEvents)) {
-    const outgoing = damage.attacker_steam_id === payload.steamId;
-    if (!outgoing && damage.victim_steam_id !== payload.steamId) continue;
+    const outgoing = damage.attacker_steam_id === steamId;
+    if (!outgoing && damage.victim_steam_id !== steamId) continue;
     if ((outgoing && damage.is_attacker_controlling_bot) || (!outgoing && damage.is_victim_controlling_bot)) continue;
     const side = outgoing ? damage.attacker_side : damage.victim_side;
     const roundKey = `${damage.match_checksum}:${damage.round_number}`;
     const round = rounds.get(roundKey);
     const match = matches.get(damage.match_checksum);
-    const healthDamage = Math.max(0, Math.min(damage.health_damage, damage.victim_health));
+    const healthDamage = actualDamage(damage);
     if (
       !match ||
       !round ||
@@ -154,12 +156,9 @@ export function buildReviewDuels(input: Input, payload: ReviewDuelsPayload): Rev
       !isSide(damage.victim_side) ||
       damage.attacker_side === damage.victim_side ||
       damage.attacker_steam_id === damage.victim_steam_id ||
-      !Number.isFinite(healthDamage) ||
       healthDamage <= 0 ||
-      damage.tick < round.start_tick ||
-      damage.tick > Math.max(round.end_tick, round.end_officially_tick) ||
-      (payload.side !== undefined && side !== payload.side) ||
-      (participating && !participating.has(roundKey))
+      !recordedTick(round, damage.tick) ||
+      (input.participation && participating.get(roundKey) !== side)
     )
       continue;
     const opponentId = outgoing ? damage.victim_steam_id : damage.attacker_steam_id;
@@ -202,7 +201,7 @@ export function buildReviewDuels(input: Input, payload: ReviewDuelsPayload): Rev
         event.damageTaken += group.taken;
         const round = rounds.get(`${group.checksum}:${group.round}`)!;
         event.startTick = Math.max(
-          round.start_tick,
+          liveStart(round),
           event.endTick - Math.floor(45 * rate),
           Math.min(event.startTick, Math.floor(group.first - 8 * rate)),
         );
@@ -222,6 +221,13 @@ export function buildReviewDuels(input: Input, payload: ReviewDuelsPayload): Rev
         damageTaken: group.taken,
       });
     }
+  return events;
+}
+
+export function pageDuels(all: ReviewDuel[], payload: ReviewDuelsPayload): ReviewDuelsPage {
+  const events = all.filter(
+    (item) => item.steamId === payload.steamId && (payload.side === undefined || item.side === payload.side),
+  );
   const openingKills = events.filter((item) => item.opening && item.kind === 'kill').length;
   const openingDeaths = events.filter((item) => item.opening && item.kind === 'death').length;
   const filtered = events

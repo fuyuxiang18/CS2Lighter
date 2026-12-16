@@ -7,7 +7,7 @@ export type HabitsIdentityCandidate = {
   lastSeen: string;
 };
 
-export type FindHabitsIdentityPayload = { nickname: string };
+export type FindHabitsIdentityPayload = { nickname: string; suggest?: boolean };
 
 export type FetchHabitsPayload = {
   steamId: string;

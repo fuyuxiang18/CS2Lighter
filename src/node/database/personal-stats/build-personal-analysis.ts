@@ -7,6 +7,7 @@ import type {
 } from 'csdm/common/types/personal-analysis';
 import type { PersonalMatchStats, PersonalRoundStats } from 'csdm/common/types/personal-stats';
 import { calculatePersonalMetrics, groupMatches } from './personal-metrics';
+import { tradeDeaths, untradedTick } from './round-samples';
 import { buildTacticalAnalysis } from './build-tactical-analysis';
 
 type Entry = { match: PersonalMatchStats; round: PersonalRoundStats };
@@ -28,13 +29,19 @@ function evidence(
   entries: Entry[],
   getTick?: (round: PersonalRoundStats) => number | null,
 ): PersonalAnalysisEvidence[] {
-  return entries.slice(0, 3).map(({ match, round }) => ({
-    checksum: match.checksum,
-    mapName: match.mapName,
-    roundNumber: round.roundNumber,
-    tick: Math.max(round.startTick, Math.round((getTick?.(round) ?? round.startTick) - 4 * match.tickrate)),
-    side: round.side,
-  }));
+  return entries
+    .filter(({ round }) => Number.isFinite(round.startTick) && round.startTick >= 0)
+    .slice(0, 3)
+    .map(({ match, round }) => ({
+      checksum: match.checksum,
+      mapName: match.mapName,
+      roundNumber: round.roundNumber,
+      tick:
+        Number.isFinite(match.tickrate) && match.tickrate > 0
+          ? Math.max(round.startTick, Math.round((getTick?.(round) ?? round.startTick) - 4 * match.tickrate))
+          : round.startTick,
+      side: round.side,
+    }));
 }
 
 /** Do not infer a half from the selected side: classification uses the original unfiltered match. */
@@ -134,10 +141,11 @@ function buildFindings(entries: Entry[]): PersonalAnalysis['findings'] {
   const select = (predicate: Predicate) => entries.filter(({ round }) => predicate(round));
   const opening = select((round) => round.openingKill);
   const lostOpening = opening.filter(({ round }) => !round.won);
-  const deaths = select((round) => round.deaths > 0);
-  const untraded = deaths.filter(({ round }) => round.tradedDeaths === 0);
+  const deaths = select((round) => tradeDeaths(round) > 0);
+  const untraded = deaths.filter(({ round }) => tradeDeaths(round) > round.tradedDeaths);
   const teamFlash = select((round) => round.teammatesFlashed > 0);
-  const zeroUtility = select((round) => utilityCount(round) === 0);
+  const throwRounds = select((round) => !round.shotsIncomplete);
+  const zeroUtility = throwRounds.filter(({ round }) => utilityCount(round) === 0);
   const multiKill = select((round) => round.kills >= 2);
   const clutches = select((round) => round.clutchOpponents !== null);
   const wonClutches = clutches.filter(({ round }) => round.clutchWon);
@@ -154,14 +162,16 @@ function buildFindings(entries: Entry[]): PersonalAnalysis['findings'] {
   if (opening.length >= 5 && lostOpening.length >= 2)
     add('opening-conversion', 'focus', lostOpening, opening.length, (round) => round.openingKillTick);
   if (deaths.length >= 10 && untraded.length >= deaths.length / 2)
-    add('untraded-deaths', 'focus', untraded, deaths.length, (round) => round.deathTick);
+    add('untraded-deaths', 'focus', untraded, deaths.length, untradedTick);
   if (teamFlash.length >= 2) add('team-flashes', 'focus', teamFlash, entries.length, (round) => round.teamFlashTick);
-  if (entries.length >= 20 && zeroUtility.length >= 10 && zeroUtility.length >= entries.length * 0.4)
-    add('zero-utility', 'focus', zeroUtility, entries.length);
-  if (multiKill.length >= 3) add('multi-kill-rounds', 'strength', multiKill, entries.length);
+  if (throwRounds.length >= 20 && zeroUtility.length >= 10 && zeroUtility.length >= throwRounds.length * 0.4)
+    add('zero-utility', 'focus', zeroUtility, throwRounds.length);
+  if (multiKill.length >= 3)
+    add('multi-kill-rounds', 'strength', multiKill, entries.length, (round) => round.firstKillTick ?? null);
   if (clutches.length >= 3 && wonClutches.length >= 2)
     add('clutch-wins', 'strength', wonClutches, clutches.length, (round) => round.clutchTick);
-  if (flashAssists.length >= 2) add('flash-assists', 'strength', flashAssists, entries.length);
+  if (flashAssists.length >= 2)
+    add('flash-assists', 'strength', flashAssists, entries.length, (round) => round.flashAssistTick ?? null);
   return findings;
 }
 
@@ -171,9 +181,9 @@ function buildAchievements(entries: Entry[]): PersonalAnalysis['achievements'] {
     predicate: Predicate;
     getTick?: (round: PersonalRoundStats) => number | null;
   }[] = [
-    { code: 'ace', predicate: (round) => round.kills === 5 },
-    { code: 'four-kill', predicate: (round) => round.kills === 4 },
-    { code: 'triple-kill', predicate: (round) => round.kills === 3 },
+    { code: 'ace', getTick: (round) => round.firstKillTick ?? null, predicate: (round) => round.kills === 5 },
+    { code: 'four-kill', getTick: (round) => round.firstKillTick ?? null, predicate: (round) => round.kills === 4 },
+    { code: 'triple-kill', getTick: (round) => round.firstKillTick ?? null, predicate: (round) => round.kills === 3 },
     {
       code: 'clutch-win',
       predicate: (round) => round.clutchOpponents !== null && round.clutchWon,
@@ -181,6 +191,7 @@ function buildAchievements(entries: Entry[]): PersonalAnalysis['achievements'] {
     },
     {
       code: 'utility-multi-kill',
+      getTick: (round) => round.utilityKillTick ?? null,
       predicate: (round) =>
         round.weapons.reduce(
           (total, weapon) =>
@@ -193,23 +204,42 @@ function buildAchievements(entries: Entry[]): PersonalAnalysis['achievements'] {
     },
     {
       code: 'knife-kill',
+      getTick: (round) => round.knifeKillTick ?? null,
       predicate: (round) => round.weapons.some((weapon) => weapon.weapon === WeaponName.Knife && weapon.kills > 0),
     },
-    { code: 'damage-300', predicate: (round) => round.damage >= 300 },
-    { code: 'damage-without-kill', predicate: (round) => round.damage >= 100 && round.kills === 0 },
-    { code: 'double-trade', predicate: (round) => round.tradeKills >= 2 },
-    { code: 'double-flash-assist', predicate: (round) => round.flashAssists >= 2 },
+    {
+      code: 'damage-300',
+      getTick: (round) => round.firstDamageTick ?? null,
+      predicate: (round) => round.damage >= 300,
+    },
+    {
+      code: 'damage-without-kill',
+      getTick: (round) => round.firstDamageTick ?? null,
+      predicate: (round) => round.damage >= 100 && round.kills === 0,
+    },
+    {
+      code: 'double-trade',
+      getTick: (round) => round.tradeKillTick ?? null,
+      predicate: (round) => round.tradeKills >= 2,
+    },
+    {
+      code: 'double-flash-assist',
+      getTick: (round) => round.flashAssistTick ?? null,
+      predicate: (round) => round.flashAssists >= 2,
+    },
     {
       code: 'awp-triple',
+      getTick: (round) => round.awpKillTick ?? null,
       predicate: (round) => round.weapons.some((weapon) => weapon.weapon === WeaponName.AWP && weapon.kills >= 3),
     },
     {
       code: 'low-equipment-multi',
+      getTick: (round) => round.firstKillTick ?? null,
       predicate: (round) =>
         round.equipmentValue !== null && round.equipmentValue >= 0 && round.equipmentValue <= 2000 && round.kills >= 2,
     },
-    { code: 'bomb-plant', predicate: (round) => round.bombPlants > 0 },
-    { code: 'bomb-defuse', predicate: (round) => round.bombDefuses > 0 },
+    { code: 'bomb-plant', getTick: (round) => round.plantTick ?? null, predicate: (round) => round.bombPlants > 0 },
+    { code: 'bomb-defuse', getTick: (round) => round.defuseTick ?? null, predicate: (round) => round.bombDefuses > 0 },
     {
       code: 'clutch-1v3',
       predicate: (round) => round.clutchOpponents !== null && round.clutchOpponents >= 3 && round.clutchWon,
@@ -238,6 +268,15 @@ export function buildPersonalAnalysis(
   const sum = (value: (round: PersonalRoundStats) => number) =>
     rounds.reduce((total, round) => total + value(round), 0);
   const ofRounds = (predicate: Predicate) => rate(count(predicate), rounds.length);
+  // Effects without a throw record cannot be divided by unrelated throws from another round.
+  const perThrow = (effects: (round: PersonalRoundStats) => number, throws: (round: PersonalRoundStats) => number) => {
+    const samples = sum((round) => (round.shotsIncomplete ? 0 : throws(round)));
+    return average(
+      sum((round) => (!samples || (!round.shotsIncomplete && throws(round) > 0) ? effects(round) : 0)),
+      samples,
+    );
+  };
+  const flashes = (round: PersonalRoundStats) => round.flashesThrown;
   const halfLengths = new Map(originals.map((match) => [match.checksum, inferHalfLength(match)]));
   const adrs = matches
     .map((match) => calculatePersonalMetrics([match]).adr)
@@ -273,8 +312,8 @@ export function buildPersonalAnalysis(
         count((round) => !round.won),
       ),
       untradedDeathRounds: rate(
-        count((round) => round.deaths > 0 && round.tradedDeaths === 0),
-        count((round) => round.deaths > 0),
+        count((round) => tradeDeaths(round) > round.tradedDeaths),
+        count((round) => tradeDeaths(round) > 0),
       ),
       noImpactDeathRounds: rate(
         count((round) => round.deaths > 0 && round.kills === 0 && round.assists === 0 && round.damage === 0),
@@ -296,25 +335,19 @@ export function buildPersonalAnalysis(
       ),
     },
     utility: {
-      usedUtilityRounds: ofRounds((round) => utilityCount(round) > 0),
+      usedUtilityRounds: rate(
+        count((round) => !round.shotsIncomplete && utilityCount(round) > 0),
+        count((round) => !round.shotsIncomplete),
+      ),
       flashAssistRounds: ofRounds((round) => round.flashAssists > 0),
       teammateFlashRounds: ofRounds((round) => round.teammatesFlashed > 0),
-      damagePerHeOrFire: average(
-        sum((round) => round.utilityDamage),
-        sum((round) => round.heThrown + round.fireThrown),
+      damagePerHeOrFire: perThrow(
+        (round) => round.utilityDamage,
+        (round) => round.heThrown + round.fireThrown,
       ),
-      blindSecondsPerFlash: average(
-        sum((round) => round.enemyBlindSeconds),
-        sum((round) => round.flashesThrown),
-      ),
-      enemiesPerFlash: average(
-        sum((round) => round.enemiesFlashed),
-        sum((round) => round.flashesThrown),
-      ),
-      teammatesPerFlash: average(
-        sum((round) => round.teammatesFlashed),
-        sum((round) => round.flashesThrown),
-      ),
+      blindSecondsPerFlash: perThrow((round) => round.enemyBlindSeconds, flashes),
+      enemiesPerFlash: perThrow((round) => round.enemiesFlashed, flashes),
+      teammatesPerFlash: perThrow((round) => round.teammatesFlashed, flashes),
     },
     byRoundResult: groupMatches(matches, (_match, round) => (round.won ? 'win' : 'loss')),
     byMatchResult: groupMatches(matches, (match) => match.result),

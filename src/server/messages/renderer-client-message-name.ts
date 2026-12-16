@@ -22,6 +22,7 @@ export const RendererClientMessageName = {
   FindHabitsIdentity: 'find-habits-identity',
   FetchHabitsSummary: 'fetch-habits-summary',
   FetchPersonalStats: 'fetch-personal-stats',
+  FetchReviewWorkspace: 'fetch-review-workspace',
   FetchReviewInsights: 'fetch-review-insights',
   InitializeApplication: 'init-application',
   IsCs2ConnectedToServer: 'is-cs2-connected-to-server',

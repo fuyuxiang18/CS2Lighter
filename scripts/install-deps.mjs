@@ -53,6 +53,11 @@ export async function installDemoAnalyzer(platform = process.platform, arch = pr
 
   const npmBinPath = path.join(projectPath, 'node_modules/@akiver/cs-demo-analyzer/dist/bin', getBinarySubpath());
   const destinationPath = path.join(staticFolderPath, platform === 'win32' ? 'csda.exe' : 'csda');
+  if (platform === 'win32' && arch === 'x64') {
+    const { buildWindowsAnalyzer } = await import('./build-analyzer.mjs');
+    await buildWindowsAnalyzer(destinationPath);
+    return;
+  }
   await fs.copy(npmBinPath, destinationPath);
 }
 

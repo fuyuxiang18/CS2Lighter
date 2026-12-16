@@ -1,8 +1,7 @@
 import type { AiReportScope, PreparedAiContext } from 'csdm/common/types/ai';
-import type { PersonalMatchStats } from 'csdm/common/types/personal-stats';
 import { Game } from 'csdm/common/types/counter-strike';
 import { AI_MAX_MATCHES, buildAiContext, validateAiScope } from 'csdm/node/ai/build-ai-context';
-import { loadDemoCaches } from 'csdm/node/demo-cache/demo-cache-service';
+import { loadPlayerMetrics } from 'csdm/node/demo-cache/demo-cache-service';
 import { db } from 'csdm/node/database/database';
 
 export async function prepareAiReport(scope: AiReportScope): Promise<PreparedAiContext> {
@@ -32,12 +31,9 @@ export async function prepareAiReport(scope: AiReportScope): Promise<PreparedAiC
   }
   const matches = await query.orderBy('d.date', 'desc').orderBy('m.checksum').execute();
   const selected = matches.slice(0, scope.kind === 'match' ? 1 : AI_MAX_MATCHES);
-  const facts: PersonalMatchStats[] = [];
-  await loadDemoCaches(
+  const facts = await loadPlayerMetrics(
     selected.map((match) => match.checksum),
-    (cache) => {
-      facts.push(...cache.metrics.filter((player) => player.steamId === scope.steamId));
-    },
+    scope.steamId,
   );
   return buildAiContext(facts, scope, matches.length);
 }

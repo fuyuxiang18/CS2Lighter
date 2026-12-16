@@ -17,29 +17,61 @@ import type { BombPlantedRow } from '../bomb-planted/bomb-planted-table';
 import type { BombDefusedRow } from '../bomb-defused/bomb-defused-table';
 import type { ShotRow } from '../shots/shot-table';
 
+import {
+  actualDamage,
+  compareEvents,
+  completedRound,
+  enemyKill,
+  liveStart,
+  playingSide,
+  recordedTick,
+  combatParticipation,
+  type roundClockColumns,
+  type damageColumns,
+  type killColumns,
+} from './combat-events';
+
 export type PersonalMatchInput = {
   demo: Pick<DemoRow, 'checksum' | 'date' | 'map_name' | 'source' | 'build_number' | 'tickrate'>;
-  match: Pick<MatchRow, 'winner_name' | 'game_mode_str' | 'max_rounds'>;
+  match: Pick<MatchRow, 'winner_name' | 'game_mode_str' | 'max_rounds'> & Partial<Pick<MatchRow, 'shot_count'>>;
   players: { steam_id: string; name: string; team_name: string }[];
-  rounds: RoundRow[];
-  economies: PlayerEconomyRow[];
-  kills: KillRow[];
-  damages: DamageRow[];
-  shots: ShotRow[];
+  rounds: Pick<
+    RoundRow,
+    (typeof roundClockColumns)[number] | 'team_a_name' | 'team_b_name' | 'team_a_score' | 'team_b_score' | 'end_reason'
+  >[];
+  economies: Pick<
+    PlayerEconomyRow,
+    'round_number' | 'player_side' | 'player_steam_id' | 'type' | 'equipment_value' | 'money_spent'
+  >[];
+  kills: Pick<
+    KillRow,
+    | (typeof killColumns)[number]
+    | 'is_assister_controlling_bot'
+    | 'assister_side'
+    | 'assister_steam_id'
+    | 'is_assisted_flash'
+  >[];
+  damages: Pick<DamageRow, (typeof damageColumns)[number]>[];
+  shots: Pick<
+    ShotRow,
+    'round_number' | 'player_side' | 'player_steam_id' | 'is_player_controlling_bot' | 'weapon_name' | 'tick'
+  >[];
   clutches: ClutchRow[];
   blinds: PlayerBlindRow[];
   plants: BombPlantedRow[];
   defuses: BombDefusedRow[];
 };
 
-function playingSide(side: number): side is PersonalStatsSide {
-  return side === TeamNumber.T || side === TeamNumber.CT;
-}
+type Round = PersonalMatchInput['rounds'][number];
+type Economy = PersonalMatchInput['economies'][number];
+type Participant = Pick<Economy, 'player_side' | 'player_steam_id' | 'round_number'> & Partial<Economy>;
 
-function emptyRound(round: RoundRow, economy: PlayerEconomyRow): PersonalRoundStats {
+function emptyRound(round: Round, economy: Participant): PersonalRoundStats {
   return {
     roundNumber: round.number,
-    startTick: round.freeze_time_end_tick || round.start_tick,
+    startTick: liveStart(round),
+    roundEndTick: round.end_tick,
+    tradeEligibleDeaths: 0,
     openingKillTick: null,
     openingDeathTick: null,
     deathTick: null,
@@ -75,8 +107,13 @@ function emptyRound(round: RoundRow, economy: PlayerEconomyRow): PersonalRoundSt
     teammatesFlashed: 0,
     economyType: economy.type ?? null,
     equipmentValue:
-      Number.isFinite(economy.equipment_value) && economy.equipment_value >= 0 ? economy.equipment_value : null,
-    moneySpent: Number.isFinite(economy.money_spent) && economy.money_spent >= 0 ? economy.money_spent : null,
+      economy.equipment_value !== undefined && Number.isFinite(economy.equipment_value) && economy.equipment_value >= 0
+        ? economy.equipment_value
+        : null,
+    moneySpent:
+      economy.money_spent !== undefined && Number.isFinite(economy.money_spent) && economy.money_spent >= 0
+        ? economy.money_spent
+        : null,
     rws: null,
     weapons: [],
   };
@@ -101,7 +138,15 @@ export function calculateRoundWinShare(
   objectiveKnown = true,
 ): number | null {
   if (!won) return 0;
-  if (teamDamage <= 0 || !Number.isFinite(teamDamage) || (hasObjective && !objectiveKnown)) return null;
+  if (
+    !Number.isFinite(damage) ||
+    damage < 0 ||
+    damage > teamDamage ||
+    teamDamage <= 0 ||
+    !Number.isFinite(teamDamage) ||
+    (hasObjective && !objectiveKnown)
+  )
+    return null;
   return ((hasObjective ? 70 : 100) * Math.max(0, damage)) / teamDamage + (hasObjective && objectiveWinner ? 30 : 0);
 }
 
@@ -120,10 +165,11 @@ const incompatibleRatingModes = new Set<GameMode>([
 /** Rebuild only during per-demo cache generation, never on every dashboard request. */
 export function buildPersonalMatchStats(input: PersonalMatchInput): PersonalMatchStats[] {
   const { demo, match } = input;
-  const rounds = input.rounds
-    .filter((round) => round.number > 0 && round.end_tick > round.start_tick && playingSide(round.winner_side))
-    .sort((a, b) => a.number - b.number);
-  const roundMap = new Map(rounds.map((round) => [round.number, round]));
+  const roundMap = new Map<number, Round>();
+  for (const round of input.rounds) {
+    if (completedRound(round)) roundMap.set(round.number, round);
+  }
+  const rounds = [...roundMap.values()].sort((a, b) => a.number - b.number);
   const players = new Map<string, PersonalMatchStats>();
   const facts = new Map<number, Map<string, PersonalRoundStats>>();
   const finalRound = rounds.at(-1);
@@ -166,7 +212,28 @@ export function buildPersonalMatchStats(input: PersonalMatchInput): PersonalMatc
       rounds: [],
     });
   }
+  // Multiple snapshots can exist after reconnects. An ambiguous side cannot establish participation.
+  const snapshots = new Map<string, Participant | null>();
   for (const economy of input.economies) {
+    if (
+      !playingSide(economy.player_side) ||
+      !players.has(economy.player_steam_id) ||
+      !roundMap.has(economy.round_number)
+    )
+      continue;
+    const key = `${economy.round_number}:${economy.player_steam_id}`;
+    const previous = snapshots.get(key);
+    if (previous === undefined) snapshots.set(key, economy);
+    else if (previous?.player_side !== economy.player_side) snapshots.set(key, null);
+  }
+  if (snapshots.size < players.size * rounds.length) {
+    for (const observed of combatParticipation(input)) {
+      const key = `${observed.round_number}:${observed.player_steam_id}`;
+      if (!snapshots.has(key)) snapshots.set(key, observed);
+    }
+  }
+  for (const economy of snapshots.values()) {
+    if (!economy) continue;
     const round = roundMap.get(economy.round_number);
     const player = players.get(economy.player_steam_id);
     if (!round || !player || !playingSide(economy.player_side)) continue;
@@ -175,101 +242,123 @@ export function buildPersonalMatchStats(input: PersonalMatchInput): PersonalMatc
       participants = new Map();
       facts.set(round.number, participants);
     }
-    // Economy snapshots establish participation. Missing snapshots never become artificial zero-performance rounds.
-    if (!participants.has(economy.player_steam_id)) {
-      const stats = emptyRound(round, economy);
-      participants.set(economy.player_steam_id, stats);
-      player.rounds.push(stats);
-    }
+    // A recovered player gets the observed events but no invented spend or equipment values.
+    const stats = emptyRound(round, economy);
+    if (match.shot_count !== undefined && match.shot_count !== input.shots.length) stats.shotsIncomplete = true;
+    participants.set(economy.player_steam_id, stats);
+    player.rounds.push(stats);
   }
-  function getFact(roundNumber: number, steamId: string, tick: number) {
+  function getFact(roundNumber: number, steamId: string, tick: number, side?: number) {
     const round = roundMap.get(roundNumber);
-    if (!round || tick < round.start_tick || tick > Math.max(round.end_tick, round.end_officially_tick))
-      return undefined;
-    return facts.get(roundNumber)?.get(steamId);
+    if (!round || !recordedTick(round, tick)) return undefined;
+    const fact = facts.get(roundNumber)?.get(steamId);
+    return side === undefined || side === fact?.side ? fact : undefined;
   }
   const rwsDamage = new Map<number, Map<string, number>>();
   const winningTeamDamage = new Map<number, number>();
   for (const event of input.damages) {
-    if (!playingSide(event.attacker_side) || !playingSide(event.victim_side)) continue;
+    if (
+      !playingSide(event.attacker_side) ||
+      !playingSide(event.victim_side) ||
+      event.attacker_steam_id === event.victim_steam_id
+    )
+      continue;
+    const definition = roundMap.get(event.round_number);
+    const damage = actualDamage(event);
+    if (!definition || !recordedTick(definition, event.tick) || !damage) continue;
     const round = !event.is_attacker_controlling_bot
-      ? getFact(event.round_number, event.attacker_steam_id, event.tick)
+      ? getFact(event.round_number, event.attacker_steam_id, event.tick, event.attacker_side)
       : undefined;
-    const damage = Math.max(0, Math.min(event.health_damage, event.victim_health));
     const enemy = event.attacker_side !== event.victim_side;
     if (round) {
       if (enemy) {
         round.damage += damage;
+        round.firstDamageTick = Math.min(round.firstDamageTick ?? event.tick, event.tick);
         weaponStats(round, event.weapon_name).damage += damage;
         if (
           [WeaponName.HEGrenade, WeaponName.Molotov, WeaponName.Incendiary].includes(
             event.weapon_name as typeof WeaponName.HEGrenade,
           )
-        )
+        ) {
           round.utilityDamage += damage;
-      } else if (event.attacker_steam_id !== event.victim_steam_id) round.friendlyDamage += damage;
+          round.utilityDamageTick = Math.min(round.utilityDamageTick ?? event.tick, event.tick);
+        }
+      } else round.friendlyDamage += damage;
     }
-    const definition = roundMap.get(event.round_number);
-    if (
-      definition &&
-      enemy &&
-      event.attacker_side === definition.winner_side &&
-      event.tick >= definition.start_tick &&
-      event.tick <= definition.end_tick
-    ) {
+    if (enemy && event.attacker_side === definition.winner_side && event.tick <= definition.end_tick) {
       // Include all winning teammates in the denominator, including bots; never redistribute their share to humans.
       winningTeamDamage.set(event.round_number, (winningTeamDamage.get(event.round_number) ?? 0) + damage);
       const byPlayer = rwsDamage.get(event.round_number) ?? new Map<string, number>();
-      if (!event.is_attacker_controlling_bot)
-        byPlayer.set(event.attacker_steam_id, (byPlayer.get(event.attacker_steam_id) ?? 0) + damage);
+      if (round) byPlayer.set(event.attacker_steam_id, (byPlayer.get(event.attacker_steam_id) ?? 0) + damage);
       rwsDamage.set(event.round_number, byPlayer);
     }
   }
-  const enemyKills = input.kills
+  const orderedKills = input.kills
     .filter((kill) => {
       const round = roundMap.get(kill.round_number);
-      return (
-        round &&
-        kill.tick >= round.start_tick &&
-        kill.tick <= Math.max(round.end_tick, round.end_officially_tick) &&
-        playingSide(kill.killer_side) &&
-        playingSide(kill.victim_side) &&
-        kill.killer_side !== kill.victim_side &&
-        kill.killer_steam_id !== kill.victim_steam_id
-      );
+      return round && recordedTick(round, kill.tick);
     })
-    .sort(
-      (a, b) =>
-        a.tick - b.tick || a.frame - b.frame || String(a.id).localeCompare(String(b.id), undefined, { numeric: true }),
-    );
+    .sort(compareEvents);
   const openingRounds = new Set<number>();
-  const tradedVictims = new Set<string>();
-  for (let index = 0; index < enemyKills.length; index++) {
-    const kill = enemyKills[index];
-    const killer = !kill.is_killer_controlling_bot
-      ? getFact(kill.round_number, kill.killer_steam_id, kill.tick)
-      : undefined;
+  const deadPlayers = new Set<string>();
+  let repeatedDeath = false;
+  type PendingDeath = { tick: number; side: number; victimId: string; victim?: PersonalRoundStats };
+  const pending = new Map<string, PendingDeath[]>();
+  const validRate = Number.isFinite(demo.tickrate) && demo.tickrate > 0;
+  for (const kill of orderedKills) {
     const victim = !kill.is_victim_controlling_bot
-      ? getFact(kill.round_number, kill.victim_steam_id, kill.tick)
+      ? getFact(kill.round_number, kill.victim_steam_id, kill.tick, kill.victim_side)
+      : undefined;
+    const victimKey = `${kill.round_number}:${kill.victim_steam_id}`;
+    const killerKey = `${kill.round_number}:${kill.killer_steam_id}`;
+    // Consume the victim's outstanding trades even on a suicide/team death: a later life cannot settle them.
+    const previous = !kill.is_victim_controlling_bot ? pending.get(victimKey) : undefined;
+    if (!kill.is_victim_controlling_bot && /^\d{17}$/.test(kill.victim_steam_id)) {
+      pending.delete(victimKey);
+      if (deadPlayers.has(victimKey)) repeatedDeath = true;
+      deadPlayers.add(victimKey);
+    }
+    // All deaths count for K/D and survival, including suicide, world and friendly fire.
+    if (victim) {
+      victim.deaths++;
+      victim.survived = false;
+      victim.deathTick ??= kill.tick;
+    }
+    if (!enemyKill(kill)) continue;
+    const killer = !kill.is_killer_controlling_bot
+      ? getFact(kill.round_number, kill.killer_steam_id, kill.tick, kill.killer_side)
       : undefined;
     const assister =
       !kill.is_assister_controlling_bot &&
       kill.assister_side === kill.killer_side &&
-      kill.assister_steam_id !== kill.killer_steam_id
-        ? getFact(kill.round_number, kill.assister_steam_id, kill.tick)
+      kill.assister_steam_id !== kill.killer_steam_id &&
+      kill.assister_steam_id !== kill.victim_steam_id
+        ? getFact(kill.round_number, kill.assister_steam_id, kill.tick, kill.assister_side)
         : undefined;
     if (killer) {
       killer.kills++;
-      killer.headshotKills += Number(kill.is_headshot);
+      (killer.killTicks ??= []).push(kill.tick);
+      killer.firstKillTick ??= kill.tick;
+      killer.lastKillTick = kill.tick;
+      if (kill.weapon_name === WeaponName.Knife) killer.knifeKillTick ??= kill.tick;
+      if (kill.weapon_name === WeaponName.AWP) killer.awpKillTick ??= kill.tick;
+      if ([WeaponName.HEGrenade, WeaponName.Molotov, WeaponName.Incendiary].some((name) => name === kill.weapon_name))
+        killer.utilityKillTick ??= kill.tick;
+      killer.headshotKills += Number(Boolean(kill.is_headshot));
       const weapon = weaponStats(killer, kill.weapon_name);
       weapon.kills++;
-      weapon.headshotKills += Number(kill.is_headshot);
+      weapon.headshotKills += Number(Boolean(kill.is_headshot));
     }
+    if (victim) (victim.enemyDeathTicks ??= []).push(kill.tick);
     if (assister) {
       assister.assists++;
-      assister.flashAssists += Number(kill.is_assisted_flash);
+      if (kill.is_assisted_flash) {
+        assister.flashAssists++;
+        assister.flashAssistTick ??= kill.tick;
+      }
     }
-    if (!openingRounds.has(kill.round_number) && kill.tick <= roundMap.get(kill.round_number)!.end_tick) {
+    if (kill.tick > roundMap.get(kill.round_number)!.end_tick) continue;
+    if (!openingRounds.has(kill.round_number)) {
       openingRounds.add(kill.round_number);
       if (killer) {
         killer.openingKill = true;
@@ -280,58 +369,68 @@ export function buildPersonalMatchStats(input: PersonalMatchInput): PersonalMatc
         victim.openingDeathTick = kill.tick;
       }
     }
+    // A live teammate must eliminate the same identifiable opponent, never a controller, world or self.
+    if (
+      !validRate ||
+      kill.is_killer_controlling_bot ||
+      kill.is_victim_controlling_bot ||
+      !/^\d{17}$/.test(kill.killer_steam_id) ||
+      !/^\d{17}$/.test(kill.victim_steam_id) ||
+      deadPlayers.has(killerKey)
+    )
+      continue;
     let trade = false;
-    for (let previous = index - 1; previous >= 0; previous--) {
-      if (!Number.isFinite(demo.tickrate) || demo.tickrate <= 0) break;
-      const earlier = enemyKills[previous];
-      if ((kill.tick - earlier.tick) / demo.tickrate > 5) break;
+    for (const earlier of previous ?? []) {
       if (
-        earlier.round_number !== kill.round_number ||
-        earlier.killer_steam_id !== kill.victim_steam_id ||
-        earlier.victim_side !== kill.killer_side ||
-        earlier.is_killer_controlling_bot ||
-        kill.is_victim_controlling_bot
+        earlier.side !== kill.killer_side ||
+        earlier.victimId === kill.killer_steam_id ||
+        kill.tick - earlier.tick > 5 * demo.tickrate
       )
         continue;
       trade = true;
-      const key = `${earlier.round_number}:${earlier.victim_steam_id}`;
-      if (!earlier.is_victim_controlling_bot && !tradedVictims.has(key)) {
-        const traded = getFact(earlier.round_number, earlier.victim_steam_id, earlier.tick);
-        if (traded) traded.tradedDeaths++;
-        tradedVictims.add(key);
+      if (earlier.victim) {
+        earlier.victim.tradedDeaths++;
+        (earlier.victim.tradedDeathTicks ??= []).push(earlier.tick);
       }
     }
-    if (trade && killer) killer.tradeKills++;
-  }
-  // All deaths count, including suicide, world and friendly fire; those events never become credited kills.
-  for (const kill of input.kills) {
-    const victim = !kill.is_victim_controlling_bot
-      ? getFact(kill.round_number, kill.victim_steam_id, kill.tick)
-      : undefined;
-    if (victim) {
-      victim.deaths++;
-      victim.survived = false;
-      victim.deathTick = Math.min(victim.deathTick ?? kill.tick, kill.tick);
+    if (trade && killer) {
+      killer.tradeKills++;
+      killer.tradeKillTick ??= kill.tick;
     }
+    const roster = facts.get(kill.round_number);
+    const teammateAlive =
+      roster && [...roster.values()].some((player) => player.side === kill.victim_side && player.survived);
+    if (!teammateAlive) continue;
+    if (victim) {
+      victim.tradeEligibleDeaths = (victim.tradeEligibleDeaths ?? 0) + 1;
+      (victim.tradeEligibleDeathTicks ??= []).push(kill.tick);
+    }
+    // Each original death may be traded once. One response can trade several teammates but is still one kill.
+    const outstanding = pending.get(killerKey) ?? [];
+    outstanding.push({ tick: kill.tick, side: kill.victim_side, victimId: kill.victim_steam_id, victim });
+    pending.set(killerKey, outstanding);
   }
   for (const shot of input.shots) {
     const round = !shot.is_player_controlling_bot
-      ? getFact(shot.round_number, shot.player_steam_id, shot.tick)
+      ? getFact(shot.round_number, shot.player_steam_id, shot.tick, shot.player_side)
       : undefined;
     if (!round) continue;
     switch (shot.weapon_name) {
       case WeaponName.Flashbang:
         round.flashesThrown++;
+        round.flashThrowTick = Math.min(round.flashThrowTick ?? shot.tick, shot.tick);
         break;
       case WeaponName.Smoke:
         round.smokesThrown++;
         break;
       case WeaponName.HEGrenade:
         round.heThrown++;
+        round.utilityThrowTick = Math.min(round.utilityThrowTick ?? shot.tick, shot.tick);
         break;
       case WeaponName.Molotov:
       case WeaponName.Incendiary:
         round.fireThrown++;
+        round.utilityThrowTick = Math.min(round.utilityThrowTick ?? shot.tick, shot.tick);
         break;
       case WeaponName.Decoy:
         round.decoysThrown++;
@@ -343,26 +442,40 @@ export function buildPersonalMatchStats(input: PersonalMatchInput): PersonalMatc
           )
         )
           weaponStats(round, shot.weapon_name).shots++;
+        continue;
     }
+    round.firstUtilityTick = Math.min(round.firstUtilityTick ?? shot.tick, shot.tick);
   }
   for (const blind of input.blinds) {
     const round = !blind.is_flasher_controlling_bot
-      ? getFact(blind.round_number, blind.flasher_steam_id, blind.tick)
+      ? getFact(blind.round_number, blind.flasher_steam_id, blind.tick, blind.flasher_side)
       : undefined;
-    if (!round || !playingSide(blind.flashed_side) || blind.duration <= 0) continue;
+    if (
+      !round ||
+      !playingSide(blind.flashed_side) ||
+      !playingSide(blind.flasher_side) ||
+      blind.flasher_steam_id === blind.flashed_steam_id ||
+      !Number.isFinite(blind.duration) ||
+      blind.duration <= 0
+    )
+      continue;
     if (blind.flasher_side !== blind.flashed_side) {
       round.enemyBlindSeconds += blind.duration;
-      if (blind.duration > 1) round.enemiesFlashed++;
-    } else if (blind.flasher_steam_id !== blind.flashed_steam_id && blind.duration > 1) {
+      if (blind.duration > 1) {
+        round.enemiesFlashed++;
+        round.enemyFlashTick = Math.min(round.enemyFlashTick ?? blind.tick, blind.tick);
+      }
+    } else if (blind.duration > 1) {
       round.teammatesFlashed++;
       round.teamFlashTick = Math.min(round.teamFlashTick ?? blind.tick, blind.tick);
     }
   }
   for (const clutch of input.clutches.toSorted((a, b) => a.tick - b.tick)) {
-    const round = getFact(clutch.round_number, clutch.clutcher_steam_id, clutch.tick);
+    const round = getFact(clutch.round_number, clutch.clutcher_steam_id, clutch.tick, clutch.side);
     if (
       round &&
       round.clutchOpponents === null &&
+      Number.isInteger(clutch.opponent_count) &&
       clutch.opponent_count > 0 &&
       clutch.tick <= roundMap.get(clutch.round_number)!.end_tick
     ) {
@@ -372,30 +485,39 @@ export function buildPersonalMatchStats(input: PersonalMatchInput): PersonalMatc
     }
   }
   const objectivePlayers = new Map<number, string>();
+  function objective(roundNumber: number, tick: number, steamId: string, controlled: boolean, planted: boolean) {
+    const definition = roundMap.get(roundNumber);
+    if (!definition || tick < liveStart(definition) || tick > definition.end_tick || !Number.isFinite(tick)) return;
+    const side = planted ? TeamNumber.T : TeamNumber.CT;
+    const reason = planted ? RoundEndReason.TargetBombed : RoundEndReason.BombDefused;
+    const round = controlled ? undefined : getFact(roundNumber, steamId, tick, side);
+    if (round) {
+      if (planted) {
+        round.bombPlants = 1;
+        round.plantTick = Math.min(round.plantTick ?? tick, tick);
+      } else {
+        round.bombDefuses = 1;
+        round.defuseTick = Math.min(round.defuseTick ?? tick, tick);
+      }
+    }
+    if (definition.end_reason === reason && (controlled || round || steamId === '0')) {
+      objectivePlayers.set(roundNumber, controlled ? '' : steamId);
+    }
+  }
   for (const plant of input.plants) {
-    const round = !plant.is_planter_controlling_bot
-      ? getFact(plant.round_number, plant.planter_steam_id, plant.tick)
-      : undefined;
-    if (round) round.bombPlants++;
-    if (roundMap.get(plant.round_number)?.end_reason === RoundEndReason.TargetBombed)
-      objectivePlayers.set(plant.round_number, plant.is_planter_controlling_bot ? '' : plant.planter_steam_id);
+    objective(plant.round_number, plant.tick, plant.planter_steam_id, plant.is_planter_controlling_bot, true);
   }
   for (const defuse of input.defuses) {
-    const round = !defuse.is_defuser_controlling_bot
-      ? getFact(defuse.round_number, defuse.defuser_steam_id, defuse.tick)
-      : undefined;
-    if (round) round.bombDefuses++;
-    if (roundMap.get(defuse.round_number)?.end_reason === RoundEndReason.BombDefused)
-      objectivePlayers.set(defuse.round_number, defuse.is_defuser_controlling_bot ? '' : defuse.defuser_steam_id);
+    objective(defuse.round_number, defuse.tick, defuse.defuser_steam_id, defuse.is_defuser_controlling_bot, false);
   }
   const rosters = Array.from(facts.values(), (participants) => ({
     t: [...participants.values()].filter((round) => round.side === TeamNumber.T).length,
     ct: [...participants.values()].filter((round) => round.side === TeamNumber.CT).length,
   }));
   const overcrowded = rosters.some((roster) => roster.t > 5 || roster.ct > 5);
-  const respawnEvidence = [...players.values()].some((player) =>
-    player.rounds.some((round) => round.deaths > 1 || round.kills > 5),
-  );
+  const respawnEvidence =
+    repeatedDeath ||
+    [...players.values()].some((player) => player.rounds.some((round) => round.deaths > 1 || round.kills > 5));
   const standardLength =
     [24, 30].includes(match.max_rounds) ||
     Boolean(finalRound && Math.max(finalRound.team_a_score, finalRound.team_b_score) >= 13);

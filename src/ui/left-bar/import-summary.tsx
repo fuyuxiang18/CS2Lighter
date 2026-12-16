@@ -1,3 +1,4 @@
+import { getImportWorkload } from 'csdm/common/import-workload';
 import React from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useImportProgress } from 'csdm/ui/imports/import-progress-provider';
@@ -9,10 +10,8 @@ export function ImportSummary() {
   const { progress, failed } = useImportProgress();
   const { openSettings } = useSettingsOverlay();
   const busy = progress?.isBlocking ?? true;
-  const needsAttention = failed || Boolean(progress?.failures.length);
-  const settled = progress?.settled ?? 0;
-  const total = progress?.total ?? 0;
-  const percent = progress?.percent ?? 0;
+  const needsAttention = failed || Boolean(progress?.failures.length || progress?.zipOffer?.count);
+  const { total, settled, percent } = progress ? getImportWorkload(progress) : { total: 0, settled: 0, percent: 0 };
   return (
     <button
       type="button"
@@ -39,6 +38,8 @@ export function ImportSummary() {
             ) : (
               <Trans>Checking local files</Trans>
             )
+          ) : progress?.zipOffer?.count ? (
+            <Trans>ZIP demos found</Trans>
           ) : needsAttention ? (
             <Trans>Files need attention</Trans>
           ) : (

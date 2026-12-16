@@ -33,6 +33,7 @@ type DeathReviewCache = {
   format: 'cs2lighter-death-review';
   factsVersion: number;
   rulesVersion: number;
+  rosterVersion?: 1;
   checksum: string;
   analyzeDate: string;
   revision: string;
@@ -106,6 +107,19 @@ export async function readDeathReviewCache(
       return undefined;
     const { contentHash, ...data } = cache;
     if (contentHash !== createHash('sha256').update(JSON.stringify(data)).digest('hex')) return undefined;
+    // Older files with an unresolved roster skipped tactical observations. Retain complete files
+    // and avoid invalidating independent, expensive visibility/trajectory evidence.
+    if (
+      cache.rosterVersion !== 1 &&
+      cache.records.some(
+        (record) =>
+          record.kind === 'enemy' &&
+          record.roundWon !== null &&
+          record.teammatesAlive === null &&
+          record.enemiesAlive === null,
+      )
+    )
+      return undefined;
     while (memory.size > 0 && (memoryBytes + metadata.size > MAX_CACHE_BYTES || memory.size >= 64)) {
       forget(memory.keys().next().value!);
     }
@@ -143,6 +157,7 @@ async function saveDeathReviewCache(
     format: 'cs2lighter-death-review',
     factsVersion: DEATH_FACTS_VERSION,
     rulesVersion: DEATH_RULES_VERSION,
+    rosterVersion: 1,
     checksum: match.checksum,
     analyzeDate: match.analyzeDate,
     revision: deathMatchRevision(match),

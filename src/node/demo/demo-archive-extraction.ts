@@ -1,8 +1,12 @@
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { crc32 } from 'node:zlib';
+import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { createReadStream, createWriteStream } from 'node:fs';
+import { constants, createReadStream, createWriteStream } from 'node:fs';
 import fs from 'fs-extra';
 import StreamZip from 'node-stream-zip';
+import { normalizeDemoPath } from 'csdm/common/normalize-demo-path';
 import { type ArchiveFormat, isSingleStreamArchiveFormat } from 'csdm/common/types/archive-format';
 import { createDecompressStream } from './create-decompress-stream';
 
@@ -14,7 +18,11 @@ export type DemoArchiveEntry = {
   destinationPath: string;
   // Name (path) of the sibling .dem.info entry inside the archive, if any (Valve demos only).
   infoFileName?: string;
+  size?: number;
 };
+
+const maxDemoSize = 2 * 1024 ** 3;
+const maxInfoSize = 8 * 1024 ** 2;
 
 export function buildArchiveSearchPatterns(formats: ArchiveFormat[], includeSubFolders: boolean): string[] {
   return formats.map((format) => {
@@ -44,10 +52,14 @@ export async function getDemosToExtractFromArchive(
           continue;
         }
 
-        const destinationPath = path.join(destinationFolderPath, path.basename(entry.name));
+        const baseName = path.win32.basename(entry.name);
+        // Also reject drive-relative names, NTFS streams and Windows devices.
+        if (/[<>:"|?*]/.test(baseName) || /^(?:con|prn|aux|nul|com\d|lpt\d)\./i.test(baseName)) continue;
+        const destinationPath = path.join(destinationFolderPath, baseName);
+        const key = normalizeDemoPath(destinationPath);
         // Different entries (e.g. same file name in different sub-folders) may flatten to the same destination path.
         // Skip the duplicates instead of letting one silently overwrite another during extraction.
-        if (queuedDestinationPaths.has(destinationPath)) {
+        if (queuedDestinationPaths.has(key)) {
           continue;
         }
 
@@ -56,9 +68,9 @@ export async function getDemosToExtractFromArchive(
           continue;
         }
 
-        queuedDestinationPaths.add(destinationPath);
+        queuedDestinationPaths.add(key);
 
-        const demoToExtract: DemoArchiveEntry = { entryName: entry.name, destinationPath };
+        const demoToExtract: DemoArchiveEntry = { entryName: entry.name, destinationPath, size: entry.size };
 
         // Valve demos may ship with a sibling .dem.info file holding match metadata, extract it too.
         const infoFileName = `${entry.name}.info`;
@@ -79,14 +91,85 @@ export async function getDemosToExtractFromArchive(
   // extension (e.g. match.dem.gz -> match.dem).
   const destinationPath = archivePath.slice(0, -extension.length);
   const isDemFile = destinationPath.toLowerCase().endsWith('.dem');
-  const isQueued = queuedDestinationPaths.has(destinationPath);
+  const key = normalizeDemoPath(destinationPath);
+  const isQueued = queuedDestinationPaths.has(key);
   if (!isDemFile || isQueued || (await fs.pathExists(destinationPath))) {
     return [];
   }
 
-  queuedDestinationPaths.add(destinationPath);
+  queuedDestinationPaths.add(key);
 
   return [{ entryName: path.basename(destinationPath), destinationPath }];
+}
+
+async function extractFile(
+  destination: string,
+  mtime: Date,
+  limit: number,
+  write: (temp: string, guard: Transform) => Promise<void>,
+  expected?: { size: number; crc: number },
+) {
+  const temp = path.join(path.dirname(destination), '.cs2lighter-' + randomUUID() + '.tmp');
+  let bytes = 0;
+  let checksum = 0;
+  const guard = new Transform({
+    transform(chunk: Buffer, _encoding, callback) {
+      bytes += chunk.length;
+      if (bytes > limit || (expected && bytes > expected.size)) {
+        callback(new Error('Archive entry exceeds the extraction limit'));
+        return;
+      }
+      if (expected) checksum = crc32(chunk, checksum);
+      callback(null, chunk);
+    },
+  });
+  try {
+    await write(temp, guard);
+    if (expected && (bytes !== expected.size || checksum !== expected.crc)) {
+      throw new Error('Archive entry failed size or CRC validation');
+    }
+    await fs.utimes(temp, new Date(), mtime);
+    // Two scanners or an external download can race us. Neither may replace an existing recording.
+    try {
+      await fs.link(temp, destination);
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if (code === 'EEXIST') return;
+      if (code !== 'EPERM' && code !== 'ENOSYS' && code !== 'ENOTSUP' && code !== 'EINVAL') throw error;
+      await fs.copyFile(temp, destination, constants.COPYFILE_EXCL);
+    }
+  } finally {
+    await fs.rm(temp, { force: true });
+  }
+}
+
+async function extractZipEntry(zip: StreamZip.StreamZipAsync, name: string, destination: string, limit: number) {
+  if (await fs.pathExists(destination)) return;
+  const entry = await zip.entry(name);
+  if (!entry || entry.isDirectory || entry.encrypted || entry.size > limit) {
+    throw new Error('Missing, encrypted or oversized archive entry');
+  }
+  // ZIP DOS timestamps are local wall time. node-stream-zip constructs a UTC timestamp from those fields.
+  const date = new Date(entry.time);
+  const localTime = Number.isFinite(entry.time)
+    ? new Date(
+        date.getUTCFullYear(),
+        date.getUTCMonth(),
+        date.getUTCDate(),
+        date.getUTCHours(),
+        date.getUTCMinutes(),
+        date.getUTCSeconds(),
+      )
+    : new Date();
+  await extractFile(
+    destination,
+    localTime,
+    limit,
+    async (temp, guard) => {
+      await pipeline(await zip.stream(entry), guard, createWriteStream(temp, { flags: 'wx' }));
+    },
+    { size: entry.size, crc: entry.crc },
+  );
 }
 
 export async function extractDemosFromArchive(
@@ -105,18 +188,9 @@ export async function extractDemosFromArchive(
     try {
       for (const { entryName, destinationPath, infoFileName } of demosToExtract) {
         onExtractingDemo?.();
-        const tempDestinationPath = `${destinationPath}.tmp`;
-        const infoFileDestinationPath = `${destinationPath}.info`;
-        try {
-          await zip.extract(entryName, tempDestinationPath);
-          if (infoFileName) {
-            await zip.extract(infoFileName, infoFileDestinationPath);
-          }
-          await fs.rename(tempDestinationPath, destinationPath);
-        } catch (error) {
-          await Promise.all([fs.remove(tempDestinationPath), fs.remove(infoFileDestinationPath)]);
-          throw error;
-        }
+        if (await fs.pathExists(destinationPath)) continue;
+        await extractZipEntry(zip, entryName, destinationPath, maxDemoSize);
+        if (infoFileName) await extractZipEntry(zip, infoFileName, destinationPath + '.info', maxInfoSize);
       }
     } finally {
       await zip.close();
@@ -132,14 +206,14 @@ export async function extractDemosFromArchive(
     throw new Error(`Unsupported archive format ${extension}`);
   }
 
-  const decompressStream = createDecompressStream(format);
-
-  const tempDestinationPath = `${destinationPath}.tmp`;
-  try {
-    await pipeline(createReadStream(archivePath), decompressStream, createWriteStream(tempDestinationPath));
-    await fs.rename(tempDestinationPath, destinationPath);
-  } catch (error) {
-    await fs.remove(tempDestinationPath);
-    throw error;
-  }
+  if (await fs.pathExists(destinationPath)) return;
+  const { mtime } = await fs.stat(archivePath);
+  await extractFile(destinationPath, mtime, maxDemoSize, async (temp, guard) => {
+    await pipeline(
+      createReadStream(archivePath),
+      createDecompressStream(format),
+      guard,
+      createWriteStream(temp, { flags: 'wx' }),
+    );
+  });
 }

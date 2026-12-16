@@ -9,39 +9,24 @@ export async function hasCompleteSource2Demo(filePath: string): Promise<boolean>
   const file = await open(filePath, 'r');
   try {
     const { size: fileSize } = await file.stat();
-    const buffer = Buffer.alloc(64 * 1024);
+    const buffer = Buffer.alloc(256 * 1024);
     let position = 0;
     let bufferStart = 0;
     let bufferEnd = 0;
 
-    async function readByte(): Promise<number | undefined> {
-      if (position >= fileSize) {
-        return undefined;
-      }
-      if (position < bufferStart || position >= bufferEnd) {
-        const { bytesRead } = await file.read(buffer, 0, buffer.length, position);
-        bufferStart = position;
-        bufferEnd = position + bytesRead;
-        if (bytesRead === 0) {
-          return undefined;
-        }
-      }
-
-      const value = buffer[position - bufferStart];
-      position += 1;
-      return value;
-    }
-
-    async function readVarInt(): Promise<number | undefined> {
+    // Three uint32 varints (command, tick and length) fit in 15 bytes. Refill at the start of a
+    // command, so even frames crossing a page boundary never require a Promise per byte.
+    function readVarInt(): number | undefined {
       let value = 0;
       for (let index = 0; index < 5; index++) {
-        const byte = await readByte();
-        if (byte === undefined || (index === 4 && byte > 15)) {
+        if (position >= bufferEnd) return undefined;
+        const byte = buffer[position++ - bufferStart];
+        if (index === 4 && byte > 15) {
           return undefined;
         }
-        value += (byte & 127) * 2 ** (index * 7);
+        value |= (byte & 127) << (index * 7);
         if ((byte & 128) === 0) {
-          return value;
+          return value >>> 0;
         }
       }
       return undefined;
@@ -55,8 +40,13 @@ export async function hasCompleteSource2Demo(filePath: string): Promise<boolean>
     position = 16;
     let firstCommand = true;
     while (position < fileSize) {
-      const command = await readVarInt();
-      const tick = await readVarInt();
+      if (position + 15 > bufferEnd && bufferEnd < fileSize) {
+        const page = await file.read(buffer, 0, buffer.length, position);
+        bufferStart = position;
+        bufferEnd = position + page.bytesRead;
+      }
+      const command = readVarInt();
+      const tick = readVarInt();
       if (command === undefined || tick === undefined) {
         return false;
       }
@@ -68,7 +58,7 @@ export async function hasCompleteSource2Demo(filePath: string): Promise<boolean>
       if (commandType === 0) {
         return true;
       }
-      const payloadSize = await readVarInt();
+      const payloadSize = readVarInt();
       if (payloadSize === undefined || payloadSize > fileSize - position) {
         return false;
       }

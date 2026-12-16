@@ -9,7 +9,13 @@ export type DemoImportRecord = {
   failed: boolean;
   reason?: string;
   message?: string;
+  parserRevision?: string;
 };
+
+// Only retry old *parser* failures when the bundled analyzer changes. Never redo an imported match,
+// an interrupted database save, a cancelled job or an incomplete download during an upgrade.
+export const parserRevision =
+  process.platform === 'win32' && process.arch === 'x64' ? 'demoinfocs-b7de0dd59922' : 'demoinfocs-5be4d04e24fa';
 
 export function shouldSkipDemoImport(
   record: DemoImportRecord | undefined,
@@ -18,7 +24,8 @@ export function shouldSkipDemoImport(
 ) {
   return (
     record?.fingerprint === fingerprint &&
-    (record.failed || (record.checksum !== undefined && knownChecksums.has(record.checksum)))
+    ((record.failed && (record.reason !== 'analysis' || record.parserRevision === parserRevision)) ||
+      (record.checksum !== undefined && knownChecksums.has(record.checksum)))
   );
 }
 

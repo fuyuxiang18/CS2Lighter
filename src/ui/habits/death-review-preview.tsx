@@ -1,25 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { Game, TeamNumber } from 'csdm/common/types/counter-strike';
+import { Game } from 'csdm/common/types/counter-strike';
 import type { DeathReviewRecord } from 'csdm/common/types/death-review';
 import type { ReviewPreview } from 'csdm/common/types/review-preview';
 import { RendererClientMessageName } from 'csdm/server/messages/renderer-client-message-name';
 import { useWebSocketClient } from 'csdm/ui/hooks/use-web-socket-client';
 import { useMaps } from 'csdm/ui/maps/use-maps';
-import { useGetMapRadarSrc } from 'csdm/ui/maps/use-get-map-radar-src';
+import { RoundRadar } from './round-radar';
 import { RadarLevel } from 'csdm/ui/maps/radar-level';
-import { getScaledCoordinateX } from 'csdm/ui/maps/get-scaled-coordinate-x';
-import { getScaledCoordinateY } from 'csdm/ui/maps/get-scaled-coordinate-y';
 import { buildMatch2dViewerRoundPath } from 'csdm/ui/routes-paths';
 import { ReviewButton } from './review-button';
-import { buildReviewPreviewFrames, reviewPreviewFrameAt } from './review-preview-frames';
+import { buildReviewPreviewFrames } from './review-preview-frames';
 
 export function DeathReviewPreview({ record }: { record: DeathReviewRecord }) {
   const { t } = useLingui();
   const client = useWebSocketClient();
   const maps = useMaps();
-  const radar = useGetMapRadarSrc();
+
   const [data, setData] = useState<ReviewPreview | null>(null);
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -29,16 +27,6 @@ export function DeathReviewPreview({ record }: { record: DeathReviewRecord }) {
   const [level, setLevel] = useState<RadarLevel | 'auto'>('auto');
   const map = maps.find((candidate) => candidate.name === record.mapName && candidate.game === Game.CS2);
   const frames = useMemo(() => buildReviewPreviewFrames(data?.positions ?? []), [data]);
-  const frame = data ? reviewPreviewFrameAt(frames, tick, data.tickrate) : undefined;
-  const focal = frame?.players.find((player) => player.playerSteamId === record.steamId);
-  const visibleLevel =
-    level === 'auto'
-      ? map?.lowerRadarFilePath && focal && focal.z < map.thresholdZ
-        ? RadarLevel.Lower
-        : RadarLevel.Upper
-      : level;
-  const radarSrc = radar(record.mapName, Game.CS2, visibleLevel);
-
   useEffect(() => {
     let disposed = false;
     void client
@@ -129,57 +117,14 @@ export function DeathReviewPreview({ record }: { record: DeathReviewRecord }) {
       ) : (
         <div className="grid min-w-0 grid-cols-1 gap-16 lg:grid-cols-2">
           <div className="flex min-w-0 flex-col gap-12">
-            {map && radarSrc ? (
-              <svg
-                viewBox={`0 0 ${map.radarSize} ${map.radarSize}`}
-                className="aspect-square w-full rounded-8 bg-gray-100"
-                role="img"
-                aria-label={t`Recorded player positions and facing directions`}
-              >
-                <image href={radarSrc} width={map.radarSize} height={map.radarSize} />
-                {frame?.players
-                  .filter(
-                    (player) =>
-                      player.isAlive &&
-                      Number.isFinite(player.x) &&
-                      Number.isFinite(player.y) &&
-                      (!map.lowerRadarFilePath ||
-                        (player.z < map.thresholdZ ? RadarLevel.Lower : RadarLevel.Upper) === visibleLevel),
-                  )
-                  .map((player) => {
-                    const x = getScaledCoordinateX(map, map.radarSize, player.x);
-                    const y = getScaledCoordinateY(map, map.radarSize, player.y);
-                    const angle = (-player.yaw * Math.PI) / 180;
-                    const own = player.playerSteamId === record.steamId;
-                    return (
-                      <g
-                        key={`${player.playerSteamId}:${player.playerName}`}
-                        className={
-                          own ? 'text-accent' : player.side === TeamNumber.CT ? 'text-blue-500' : 'text-orange-500'
-                        }
-                      >
-                        {own && <circle cx={x} cy={y} r={15} fill="none" stroke="white" strokeWidth={3} />}
-                        <circle cx={x} cy={y} r={9} fill="currentColor" stroke="white" strokeWidth={2} />
-                        <line
-                          x1={x}
-                          y1={y}
-                          x2={x + 24 * Math.cos(angle)}
-                          y2={y + 24 * Math.sin(angle)}
-                          stroke="currentColor"
-                          strokeWidth={4}
-                        />
-                        <title>
-                          {own ? t`You` : player.playerName} · {player.health} HP
-                        </title>
-                      </g>
-                    );
-                  })}
-              </svg>
-            ) : (
-              <p>
-                <Trans>Map radar is unavailable.</Trans>
-              </p>
-            )}
+            <RoundRadar
+              tick={tick}
+              frames={frames}
+              tickrate={data.tickrate}
+              steamId={record.steamId}
+              mapName={record.mapName}
+              level={level}
+            />
             <input
               type="range"
               aria-label={t`Review clip time`}

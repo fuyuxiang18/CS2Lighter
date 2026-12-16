@@ -76,6 +76,89 @@ function match(
 }
 
 describe('derived personal analysis from existing cached facts', () => {
+  it('does not charge a missing utility throw or an incomplete shot stream to another round', () => {
+    const result = aggregatePersonalStats(
+      [
+        match('a', [
+          round(1, { heThrown: 1, utilityDamage: 40, flashesThrown: 2, enemiesFlashed: 1, enemyBlindSeconds: 3 }),
+          round(2, { utilityDamage: 60, enemiesFlashed: 2, teammatesFlashed: 1, enemyBlindSeconds: 5 }),
+          round(3, { shotsIncomplete: true, heThrown: 1, utilityDamage: 90, flashesThrown: 1, enemiesFlashed: 3 }),
+        ]),
+      ],
+      { steamId },
+    );
+    expect(result.metrics).toMatchObject({ utilityDamage: 190, enemiesFlashed: 6, enemiesPerFlash: 0.5 });
+    expect(result.analysis.utility).toMatchObject({
+      damagePerHeOrFire: { total: 40, samples: 1, value: 40 },
+      enemiesPerFlash: { total: 1, samples: 2, value: 0.5 },
+      blindSecondsPerFlash: { value: 1.5 },
+      teammatesPerFlash: { value: 0 },
+      usedUtilityRounds: { count: 1, total: 2 },
+    });
+    expect(result.analysis.tactics.scenarios.find((s) => s.code === 'damage-utility-hit')?.frequency.total).toBe(1);
+  });
+
+  it('moves replay links beyond the freeze when action-specific ticks exist, preserving legacy fallback', () => {
+    const result = aggregatePersonalStats(
+      [
+        match('a', [
+          round(1, {
+            tradeKills: 2,
+            tradeKillTick: 2600,
+            flashAssistTick: 2800,
+            flashAssists: 2,
+            bombPlants: 1,
+            plantTick: 3000,
+          }),
+          round(2, { tradeKills: 1 }),
+        ]),
+      ],
+      { steamId },
+    );
+    const ticks = result.analysis.tactics.scenarios
+      .find((s) => s.code === 'trade-kill-round')
+      ?.evidence.map((e) => e.tick);
+    expect(ticks).toEqual([2088, 2000]);
+    expect(result.analysis.achievements.find((a) => a.code === 'bomb-plant')?.evidence[0].tick).toBe(2744);
+    expect(result.analysis.achievements.find((a) => a.code === 'double-flash-assist')?.evidence[0].tick).toBe(2544);
+  });
+
+  it('does not count after-win deaths or a censored window as ten-second opening follow-ups', () => {
+    const data = match('a', [
+      round(1, {
+        openingKill: true,
+        openingKillTick: 1100,
+        roundEndTick: 1300,
+        survived: false,
+        deaths: 1,
+        deathTick: 1301,
+      }),
+      round(2, { openingKill: true, openingKillTick: 2100, roundEndTick: 2300 }),
+      round(3, {
+        openingKill: true,
+        openingKillTick: 3100,
+        roundEndTick: 3800,
+        survived: false,
+        deaths: 1,
+        deathTick: 3740,
+      }),
+      round(4, { openingKill: true, openingKillTick: 4100, roundEndTick: 4900 }),
+    ]);
+    const { analysis } = aggregatePersonalStats([data], { steamId });
+    expect(analysis.tactics.scenarios.find((s) => s.code === 'opening-kill-quick-death')?.frequency).toEqual({
+      count: 1,
+      total: 2,
+      percentage: 50,
+    });
+  });
+
+  it('keeps only the richer duplicate, removes duplicate round numbers and sorts offset dates by time', () => {
+    const first = match('a', [round(1), round(1), round(2)], { date: '2026-01-02T00:00:00+08:00' });
+    const latest = match('b', [round(1)], { date: '2026-01-01T20:00:00Z' });
+    const result = aggregatePersonalStats([first, latest, { ...first, rounds: [] }], { steamId });
+    expect(result.matches.map((m) => m.checksum)).toEqual(['b', 'a']);
+    expect(result.metrics.roundCount).toBe(3);
+  });
   it('returns missing ratios for an empty scope without fabricating observations or achievements', () => {
     const result = aggregatePersonalStats([], { steamId });
     expect(result.knownResultMatchCount).toBe(0);

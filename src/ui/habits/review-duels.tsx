@@ -316,6 +316,14 @@ function DuelList({ scope }: { scope: Omit<ReviewDuelsPayload, 'filter' | 'page'
                       }
                       onChange={() => void toggleQueue(event)}
                     />
+                    {event.kind !== 'damage' && (
+                      <Link
+                        className="text-body-strong text-accent"
+                        to={`${RoutePath.Habits}?match=${event.checksum}&round=${event.roundNumber}&tick=${event.eventTick}`}
+                      >
+                        <Trans>Round review</Trans>
+                      </Link>
+                    )}
                     <ReviewButton primary={true} onClick={() => setSelected(event)}>
                       <Trans>Watch real POV</Trans>
                     </ReviewButton>

@@ -1,7 +1,20 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { ImportProgressTracker } from './import-progress-tracker';
+import { getImportWorkload } from 'csdm/common/import-workload';
 
 describe('ImportProgressTracker', () => {
+  it('keeps skipped copies out of the bar and prioritizes active jobs ahead of waiting files', () => {
+    const progress = new ImportProgressTracker();
+    progress.beginDiscovery();
+    for (let i = 0; i < 30; i++) progress.update('/known' + i + '.dem', 'skipped', { reason: 'already-imported' });
+    for (let i = 0; i < 12; i++) progress.update('/new' + i + '.dem', 'waiting');
+    progress.update('/new11.dem', 'analyzing', { checksum: 'a11ce' });
+    progress.update('/new10.dem', 'skipped', { reason: 'duplicate' });
+    progress.update('/new9.dem', 'completed');
+    progress.finishDiscovery();
+    expect(getImportWorkload(progress.snapshot())).toEqual({ total: 11, settled: 1, percent: 9 });
+    expect(progress.snapshot().currentFiles[0]).toMatchObject({ checksum: 'a11ce', status: 'analyzing' });
+  });
   it('releases paused file observations and ignores late observations until resumed', () => {
     const progress = new ImportProgressTracker();
     progress.update('/observed.dem', 'waiting');

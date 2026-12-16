@@ -25,6 +25,8 @@ async function findArchivesInFolders(folders: Folder[], formats: ArchiveFormat[]
     const paths = await glob(patterns, {
       cwd: folder.path,
       absolute: true,
+      caseSensitiveMatch: false,
+      followSymbolicLinks: false,
     });
     archivePaths.push(...paths);
   }
@@ -105,7 +107,9 @@ export async function findDemosInFolders(folders: Folder[], progressCallbacks: F
   const settings = await getSettings();
   await extractDemosFromArchives({
     folders,
-    formats: settings.autoExtractDemosFromArchives,
+    // The folder watcher owns extraction while automatic analysis is enabled. Opening the library
+    // must not start another extractor, bypass a paused queue or read a partial download.
+    formats: settings.analyze.autoAnalyzeFolders === false ? settings.autoExtractDemosFromArchives : [],
     ...progressCallbacks,
   });
 
@@ -115,6 +119,8 @@ export async function findDemosInFolders(folders: Folder[], progressCallbacks: F
     const files = await glob(pattern, {
       cwd: folder.path,
       absolute: true,
+      caseSensitiveMatch: false,
+      followSymbolicLinks: false,
     });
     demoPaths.push(...files);
   }

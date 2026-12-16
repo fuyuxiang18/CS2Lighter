@@ -13,12 +13,9 @@ export function AutomaticFolderAnalysis() {
     <SettingsEntry
       title={<Trans>Automatically analyze demos in these folders</Trans>}
       description={
-        <Trans>
-          While the app is running, complete CS2 .dem files are imported with positions for habit analysis. New and
-          existing files are checked every 5 seconds after they stop changing for 10 seconds. Progress appears in
-          Analyses. Failed files are retried when they change, or you can select Analyze in Demos to retry manually.
-          Extract downloaded archives first.
-        </Trans>
+        <span className="text-caption text-gray-700">
+          <Trans>Import new recordings after downloads finish. Skip matches already in your library.</Trans>
+        </span>
       }
       interactiveComponent={
         <Switch

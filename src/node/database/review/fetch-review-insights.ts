@@ -1,7 +1,6 @@
 import { Game, TeamNumber } from 'csdm/common/types/counter-strike';
-import type { PersonalMatchStats } from 'csdm/common/types/personal-stats';
 import type { FetchReviewInsightsPayload, ReviewInsightsSummary } from 'csdm/common/types/review-insights';
-import { loadDemoCaches } from 'csdm/node/demo-cache/demo-cache-service';
+import { loadPlayerMetrics } from 'csdm/node/demo-cache/demo-cache-service';
 import { db } from 'csdm/node/database/database';
 import { buildReviewInsights } from './build-review-insights';
 
@@ -28,15 +27,10 @@ export async function fetchReviewInsights(payload: FetchReviewInsightsPayload): 
     (match) =>
       (!payload.mapName || match.map_name === payload.mapName) && (!payload.source || match.source === payload.source),
   ).length;
-  const facts: PersonalMatchStats[] = [];
-  let result: ReviewInsightsSummary | undefined;
-  await loadDemoCaches(
+  const facts = await loadPlayerMetrics(
     matches.map((match) => match.checksum),
-    (cache, index, total) => {
-      facts.push(...cache.metrics.filter((player) => player.steamId === payload.steamId));
-      if (index === total) result = buildReviewInsights(facts, payload, availableMatches);
-    },
+    payload.steamId,
     { allowPartial: true },
   );
-  return result ?? buildReviewInsights(facts, payload, availableMatches);
+  return buildReviewInsights(facts, payload, availableMatches);
 }

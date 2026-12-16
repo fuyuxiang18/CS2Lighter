@@ -1,10 +1,11 @@
 vi.mock('csdm/node/database/player-position/insert-position-blocks', () => ({
   insertPositionBlocks: (csvFilePath: string) => mocks.copy({ tableName: 'player_position_blocks', csvFilePath }),
 }));
-import { EventEmitter } from 'node:events';
+import { Readable } from 'node:stream';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 
 const mocks = vi.hoisted(() => ({
+  parse: vi.fn(),
   copy: vi.fn(),
   remove: vi.fn(),
   cleanup: vi.fn(),
@@ -29,40 +30,45 @@ vi.mock('./match-insertion', () => ({
 vi.mock('../database', () => ({
   db: { insertInto: () => ({ values: () => ({ onConflict: () => ({ execute: () => Promise.resolve() }) }) }) },
 }));
-vi.mock('@fast-csv/parse', () => ({
-  parseFile: () => {
-    const parser = new EventEmitter();
-    queueMicrotask(() => {
-      parser.emit('data', [
-        'aa',
-        'cs2',
-        'fixture',
-        '2026-01-01',
-        'unknown',
-        'GOTV',
-        '',
-        'de_mirage',
-        'server',
-        'client',
-        '1000',
-        '64',
-        '64',
-        '16',
-        '1',
-        '1',
-      ]);
-      parser.emit('end');
-    });
-    return parser;
-  },
-}));
+vi.mock('@fast-csv/parse', () => ({ parseFile: mocks.parse }));
+const metadata = [
+  'aa',
+  'cs2',
+  'fixture',
+  '2026-01-01',
+  'unknown',
+  'GOTV',
+  '',
+  'de_mirage',
+  'server',
+  'client',
+  '1000',
+  '64',
+  '64',
+  '16',
+  '1',
+  '1',
+];
 const { insertMatch } = await import('./insert-match');
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.copy.mockResolvedValue(undefined);
+  mocks.parse.mockImplementation(() => Readable.from([metadata]));
 });
 
 describe('complete match publication', () => {
+  it.each([[], [metadata.slice(1)], [metadata, metadata]].map((rows) => ({ rows })))(
+    'rejects truncated, empty or duplicated metadata before copy ($rows.length)',
+    async ({ rows }) => {
+      mocks.parse.mockReturnValueOnce(Readable.from(rows));
+      await expect(
+        insertMatch({ checksum: 'aa', demoPath: '/qa/fixture.dem', outputFolderPath: '/qa/export' }),
+      ).rejects.toThrow('Invalid demo metadata');
+      expect(mocks.copy).not.toHaveBeenCalled();
+      expect(mocks.fail).toHaveBeenCalledWith('aa');
+      expect(mocks.complete).not.toHaveBeenCalled();
+    },
+  );
   it('keeps a durable barrier until every COPY finishes, then invalidates early caches before releasing the match', async () => {
     let finish: () => void = () => {};
     mocks.copy.mockImplementation(({ tableName }: { tableName: string }) =>

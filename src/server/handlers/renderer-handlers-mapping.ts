@@ -40,6 +40,8 @@ import type {
 import { findHabitsIdentityHandler } from './renderer-process/habits/find-habits-identity-handler';
 import { fetchHabitsSummaryHandler } from './renderer-process/habits/fetch-habits-summary-handler';
 import { fetchPersonalStatsHandler } from './renderer-process/habits/fetch-personal-stats-handler';
+import { fetchReviewWorkspaceHandler } from './renderer-process/habits/fetch-review-workspace-handler';
+import type { WorkspaceRequest, ReviewWorkspace } from 'csdm/common/types/review-workspace';
 import { fetchReviewInsightsHandler } from './renderer-process/habits/fetch-review-insights-handler';
 import type { FetchReviewInsightsPayload, ReviewInsightsSummary } from 'csdm/common/types/review-insights';
 import type { FetchPersonalStatsPayload, PersonalStatsSummary } from 'csdm/common/types/personal-stats';
@@ -297,6 +299,7 @@ export interface RendererMessageHandlers {
   [RendererClientMessageName.FindHabitsIdentity]: Handler<FindHabitsIdentityPayload, HabitsIdentityCandidate[]>;
   [RendererClientMessageName.FetchHabitsSummary]: Handler<FetchHabitsPayload, HabitsSummary>;
   [RendererClientMessageName.FetchPersonalStats]: Handler<FetchPersonalStatsPayload, PersonalStatsSummary>;
+  [RendererClientMessageName.FetchReviewWorkspace]: Handler<WorkspaceRequest, ReviewWorkspace>;
   [RendererClientMessageName.FetchReviewInsights]: Handler<FetchReviewInsightsPayload, ReviewInsightsSummary>;
   [RendererClientMessageName.InitializeApplication]: Handler<void, InitializeApplicationSuccessPayload>;
   [RendererClientMessageName.IsCs2ConnectedToServer]: Handler<void, boolean>;
@@ -447,6 +450,7 @@ export const rendererHandlers: RendererMessageHandlers = {
   [RendererClientMessageName.FindHabitsIdentity]: findHabitsIdentityHandler,
   [RendererClientMessageName.FetchHabitsSummary]: fetchHabitsSummaryHandler,
   [RendererClientMessageName.FetchPersonalStats]: fetchPersonalStatsHandler,
+  [RendererClientMessageName.FetchReviewWorkspace]: fetchReviewWorkspaceHandler,
   [RendererClientMessageName.FetchReviewInsights]: fetchReviewInsightsHandler,
   [RendererClientMessageName.InitializeApplication]: initializeApplicationHandler,
   [RendererClientMessageName.IsCs2ConnectedToServer]: isCs2ConnectedToServerHandler,

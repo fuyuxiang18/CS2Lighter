@@ -1,3 +1,4 @@
+import { readdir } from 'node:fs/promises';
 import { Game } from 'csdm/common/types/counter-strike';
 import { db } from 'csdm/node/database/database';
 import { getDemoCacheDirectory } from 'csdm/node/demo-cache/cache-directory';
@@ -12,10 +13,15 @@ export async function startBackgroundTasks() {
   if (started) return;
   started = true;
   const currentGeneration = generation;
-  // Prepare existing matches from the database. A valid cache makes subsequent startups a compact read.
+  // Do not materialize an entire career before showing the latest match. Existing
+  // files are validated and upgraded when the selected match or view actually needs them.
   importProgress.beginDiscovery();
   try {
-    importProgress.setCacheDirectory(await getDemoCacheDirectory());
+    const directory = await getDemoCacheDirectory();
+    importProgress.setCacheDirectory(directory);
+    const saved = new Set(
+      (await readdir(directory.path, { withFileTypes: true })).filter((item) => item.isFile()).map((item) => item.name),
+    );
     const matches = await db
       .selectFrom('matches as m')
       .innerJoin('demos as d', 'd.checksum', 'm.checksum')
@@ -23,7 +29,8 @@ export async function startBackgroundTasks() {
       .where('d.game', '=', Game.CS2)
       .orderBy('d.date', 'desc')
       .execute();
-    await loadDemoCaches(matches.map((match) => match.checksum));
+    const missing = matches.map((match) => match.checksum).filter((checksum) => !saved.has(checksum + '.json'));
+    await loadDemoCaches(missing, undefined, { discardResults: true, missingAtStartup: true });
   } catch (error) {
     logger.error('Unable to prepare local demo data cache');
     logger.error(error);

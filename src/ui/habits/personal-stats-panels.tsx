@@ -2,12 +2,12 @@ import React, { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Trans, useLingui } from '@lingui/react/macro';
 import type { PersonalStatsGroup, PersonalStatsSummary } from 'csdm/common/types/personal-stats';
-import { Button, ButtonVariant } from 'csdm/ui/components/buttons/button';
+import { Button } from 'csdm/ui/components/buttons/button';
 import { Select } from 'csdm/ui/components/inputs/select';
 import { useChart } from 'csdm/ui/hooks/use-chart';
 import { useChartColors } from 'csdm/ui/hooks/use-charts-colors';
 import { useFormatDate } from 'csdm/ui/hooks/use-format-date';
-import { buildMatchPath } from 'csdm/ui/routes-paths';
+import { buildMatchPath, RoutePath } from 'csdm/ui/routes-paths';
 import { HabitsPanel } from './habits-layout';
 import { PersonalAnalysisPanels } from './personal-analysis-panels';
 import { TacticalAnalysisPanels } from './tactical-analysis-panels';
@@ -22,7 +22,10 @@ function percent(value: number | null) {
 
 function PersonalMetric({ title, value, detail }: { title: ReactNode; value: ReactNode; detail?: ReactNode }) {
   return (
-    <div className="flex min-w-0 flex-col gap-8 rounded-8 border border-gray-300 bg-gray-50 p-16">
+    <div
+      data-review="review-panel"
+      className="flex min-w-0 flex-col gap-8 rounded-12 border border-gray-300 bg-gray-100 p-16"
+    >
       <p className="text-caption text-gray-700">{title}</p>
       <p className="text-title tabular-nums">{value}</p>
       {detail && <p className="text-caption text-gray-700">{detail}</p>}
@@ -31,7 +34,11 @@ function PersonalMetric({ title, value, detail }: { title: ReactNode; value: Rea
 }
 
 function MetricsGrid({ children }: { children: ReactNode }) {
-  return <div className="grid grid-cols-2 gap-12 lg:grid-cols-3 xl:grid-cols-4">{children}</div>;
+  return (
+    <div data-review="stat-grid" className="grid gap-12">
+      {children}
+    </div>
+  );
 }
 
 function StatsTable({ headers, rows }: { headers: ReactNode[]; rows: { key: string; cells: ReactNode[] }[] }) {
@@ -104,17 +111,21 @@ export function PersonalStatsPanels({ summary }: { summary: PersonalStatsSummary
     <div className="flex min-w-0 flex-col gap-16">
       <div className="flex flex-wrap gap-8" role="group" aria-label={t`Personal analysis sections`}>
         {tabs.map((item) => (
-          <Button
+          <button
+            type="button"
             key={item.value}
-            variant={tab === item.value ? ButtonVariant.Primary : ButtonVariant.Default}
+            data-review="scene-tab"
+            className="rounded-8 border border-transparent px-16 py-8 text-body-strong"
+            aria-pressed={tab === item.value}
             onClick={() => setTab(item.value)}
           >
             {item.label}
-          </Button>
+          </button>
         ))}
       </div>
       {tab === 'overview' && (
         <>
+          <RecentMatches summary={summary} />
           <MetricsGrid>
             <PersonalMetric
               title={<Trans>Headshot rate</Trans>}
@@ -564,5 +575,59 @@ function MatchHistory({ summary }: { summary: PersonalStatsSummary }) {
         </Button>
       )}
     </HabitsPanel>
+  );
+}
+
+function RecentMatches({ summary }: { summary: PersonalStatsSummary }) {
+  const { t } = useLingui();
+  const formatDate = useFormatDate();
+  const recent = summary.matches.slice(0, 12).toReversed();
+  if (!recent.length) return null;
+  const max = Math.max(1, ...recent.map((item) => item.metrics.adr ?? 0));
+  const adr = summary.metrics.adr?.toFixed(1) ?? '—';
+  return (
+    <div
+      data-review="review-panel"
+      className="flex min-w-0 flex-wrap items-center gap-16 rounded-12 border border-gray-300 bg-gray-100 p-16"
+    >
+      <div className="flex flex-col gap-4">
+        <strong>
+          <Trans>Recent form</Trans> · {t`ADR`}
+        </strong>
+        <span className="text-caption text-gray-600">
+          <Trans>Selection average {adr}</Trans>
+        </span>
+        <span className="text-caption text-accent">
+          <Trans>Select a match to review</Trans> ↗
+        </span>
+      </div>
+      <div data-review="form-list" className="flex flex-1 gap-4 overflow-x-auto">
+        {recent.map((item) => {
+          const date = formatDate(item.date);
+          const value = item.metrics.adr;
+          const result =
+            item.result === 'win' ? t`Win` : item.result === 'loss' ? t`Loss` : item.result === 'tie' ? t`Tie` : '—';
+          return (
+            <Link
+              key={item.checksum}
+              to={`${RoutePath.Habits}?match=${item.checksum}`}
+              data-review="form-game"
+              className="flex min-w-56 flex-1 flex-col gap-4 rounded-8 p-4 text-center hover:bg-gray-75"
+              title={`${date} · ${item.mapName} · ${result} · ${t`ADR`} ${value?.toFixed(1) ?? '—'}`}
+            >
+              <strong className="text-caption tabular-nums">{value?.toFixed(1) ?? '—'}</strong>
+              <span className="flex h-40 items-end justify-center">
+                <span
+                  className="w-full rounded-4"
+                  data-result={item.result}
+                  style={{ height: `${value === null ? 0 : Math.max(2, (value / max) * 100)}%` }}
+                />
+              </span>
+              <span className="truncate text-caption text-gray-700">{item.mapName.replace(/^de_/, '')}</span>
+            </Link>
+          );
+        })}
+      </div>
+    </div>
   );
 }

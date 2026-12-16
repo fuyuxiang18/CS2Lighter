@@ -145,7 +145,7 @@ class AnalysesListener {
       }
     }
     // A cache repair above may take seconds; another queue entry can finish in the meantime.
-    if (!options?.force) known = new Set(await fetchMatchChecksums());
+    if (!options?.force && saved.length > 0) known = new Set(await fetchMatchChecksums());
     const queuedChecksums = new Set(this.getAnalyses().map((analysis) => analysis.demoChecksum));
     const demosNotInPendingAnalyses = demos.filter((demo) => {
       if (options?.automatic && controls.suppressedChecksums[demo.checksum]) {
@@ -203,7 +203,7 @@ class AnalysesListener {
     }
     this.analyses.push(...analyses);
     for (const analysis of analyses) {
-      importProgress.update(analysis.demoPath, 'pending');
+      importProgress.update(analysis.demoPath, 'pending', { checksum: analysis.demoChecksum });
     }
     if (typeof clientId === 'string') {
       for (const analysis of analyses) {
@@ -449,7 +449,7 @@ class AnalysesListener {
     // AnalyzeSuccess is not a completed import: keep reporting work until insertion has settled.
     // AnalyzeError may still enter the legacy manual recovery path; final failure is recorded in finally().
     if (status === AnalysisStatus.Analyzing) {
-      importProgress.update(analysis.demoPath, 'analyzing');
+      importProgress.update(analysis.demoPath, 'analyzing', { checksum: analysis.demoChecksum });
     } else if (status === AnalysisStatus.AnalyzeSuccess || status === AnalysisStatus.Inserting) {
       importProgress.update(analysis.demoPath, 'inserting');
     }

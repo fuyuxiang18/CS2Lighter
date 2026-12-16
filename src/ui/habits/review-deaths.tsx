@@ -27,11 +27,11 @@ import { useDeathRiskCopy } from './use-death-risk-copy';
 import { DEATH_BACKGROUND_CODES, deathRiskPresentation } from './death-review-presentation';
 import { DeathEvidenceBatch } from './death-evidence-batch';
 
-export function ReviewDeaths({ scope }: { scope: DeathReviewScope }) {
-  return <DeathList key={JSON.stringify(scope)} scope={scope} />;
+export function ReviewDeaths({ scope, initialRound }: { scope: DeathReviewScope; initialRound?: number }) {
+  return <DeathList key={JSON.stringify([scope, initialRound])} scope={scope} initialRound={initialRound} />;
 }
 
-function DeathList({ scope }: { scope: DeathReviewScope }) {
+function DeathList({ scope, initialRound }: { scope: DeathReviewScope; initialRound?: number }) {
   const { t } = useLingui();
   const client = useWebSocketClient();
   const formatDate = useFormatDate();
@@ -57,6 +57,11 @@ function DeathList({ scope }: { scope: DeathReviewScope }) {
   const pushSequence = useRef(0);
   const progressPushes = useRef(new Map<string, { sequence: number; progress: DeathReviewProgress }>());
   const scopeKey = JSON.stringify(scope);
+  const target = useRef(initialRound);
+  const scrollTarget = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (selectedId && scrollTarget.current) scrollTarget.current.scrollIntoView({ block: 'start' });
+  }, [selectedId]);
 
   useEffect(() => {
     const onEvidenceSaved = (next: DeathEvidenceState) => {
@@ -117,6 +122,16 @@ function DeathList({ scope }: { scope: DeathReviewScope }) {
           newest.status === 'running'
             ? null
             : JSON.stringify([newest.id, newest.status, newest.completed, newest.failed]);
+        if (target.current && result.progress.status !== 'running') {
+          const match = result.items.find((item) => item.roundNumber === target.current);
+          if (match) {
+            target.current = undefined;
+            setSelectedId(match.id);
+          } else if ((result.page + 1) * result.pageSize < result.total) {
+            setPage(result.page + 1);
+            return;
+          } else target.current = undefined;
+        }
         setData(result);
         setProgress(newest);
         setLoading(false);
@@ -246,19 +261,9 @@ function DeathList({ scope }: { scope: DeathReviewScope }) {
 
   return (
     <div className="flex min-w-0 flex-col gap-16">
-      <header className="flex flex-wrap items-start justify-between gap-12 rounded-12 border border-gray-300 bg-gray-100 p-20">
-        <div className="flex min-w-0 flex-col gap-8">
-          <h2 className="text-subtitle">
-            <Trans>Every death</Trans>
-          </h2>
-          <p className="text-body text-gray-700">
-            <Trans>Find the action to improve, inspect the evidence, and review the fight.</Trans>
-          </p>
-        </div>
-        <Link className="text-body text-accent" to={RoutePath.RecordingQueue}>
-          <Trans>Open recording queue</Trans>
-        </Link>
-      </header>
+      <Link className="self-end text-body text-accent" to={RoutePath.RecordingQueue}>
+        <Trans>Open recording queue</Trans> →
+      </Link>
 
       {progress && !ready && (
         <section
@@ -449,7 +454,9 @@ function DeathList({ scope }: { scope: DeathReviewScope }) {
                   ).slice(0, 2);
                   return (
                     <article
+                      ref={selected ? scrollTarget : undefined}
                       key={record.id}
+                      data-review="death-item"
                       className={`min-w-0 overflow-hidden rounded-12 border bg-gray-100 ${selected ? 'border-accent-muted' : 'border-gray-300'}`}
                     >
                       <div className="flex flex-wrap items-center gap-12 p-16">

@@ -1,4 +1,6 @@
 import fs from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import type { DeathReviewRecord } from 'csdm/common/types/death-review';
 import path from 'node:path';
 import os from 'node:os';
 import { afterEach, beforeEach, expect, it } from 'vite-plus/test';
@@ -51,6 +53,36 @@ it('rejects invalid JSON and excessive cache size before parsing', async () => {
   expect(await readDeathReviewCache(directory, match)).toBeUndefined();
   await fs.truncate(file, 32 * 1024 ** 2 + 1);
   expect(await readDeathReviewCache(directory, match)).toBeUndefined();
+});
+
+it('refreshes only old records with an unresolved roster and never loops on incomplete data', async () => {
+  const file = path.join(directory, match.checksum + '.json');
+  for (const alive of [null, 0, 3]) {
+    const record = {
+      id: 'test',
+      steamId: '76561198000000001',
+      checksum: match.checksum,
+      date: match.date,
+      roundNumber: 2,
+      eventTick: 1200,
+      findings: [],
+      evaluatedRules: [],
+      missingSignals: [],
+      timeline: [],
+      kind: 'enemy',
+      roundWon: false,
+      teammatesAlive: alive,
+      enemiesAlive: alive,
+    } as unknown as DeathReviewRecord;
+    await writeDeathReviewCache(directory, match, [record], new AbortController().signal);
+    expect(await readDeathReviewCache(directory, match)).toEqual([record]);
+    const cache = JSON.parse(await fs.readFile(file, 'utf8'));
+    delete cache.rosterVersion;
+    delete cache.contentHash;
+    cache.contentHash = createHash('sha256').update(JSON.stringify(cache)).digest('hex');
+    await fs.writeFile(file, JSON.stringify(cache));
+    expect(await readDeathReviewCache(directory, match)).toEqual(alive === null ? undefined : [record]);
+  }
 });
 
 it('keeps the previous valid file on cancellation and disallows path traversal', async () => {

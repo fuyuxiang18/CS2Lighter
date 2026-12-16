@@ -1,7 +1,7 @@
 import { db } from 'csdm/node/database/database';
 import { Game, TeamNumber } from 'csdm/common/types/counter-strike';
 import type { FetchHabitsPayload, HabitsSummary } from 'csdm/common/types/habits';
-import { loadDemoCaches } from 'csdm/node/demo-cache/demo-cache-service';
+import { forEachPlayerHabits } from 'csdm/node/demo-cache/demo-cache-service';
 import { createCachedHabitsMerger } from 'csdm/node/demo-cache/merge-cached-habits';
 
 export async function fetchHabitsSummary(payload: FetchHabitsPayload): Promise<HabitsSummary> {
@@ -29,17 +29,15 @@ export async function fetchHabitsSummary(payload: FetchHabitsPayload): Promise<H
     (match) =>
       (!payload.mapName || match.mapName === payload.mapName) && (!payload.source || match.source === payload.source),
   );
-  await loadDemoCaches(
+  await forEachPlayerHabits(
     selected.map((match) => match.checksum),
-    (cache) => {
-      const player = cache.habitsBySteamId[payload.steamId];
-      if (player)
-        merger.add(
-          cache.checksum,
-          payload.side === TeamNumber.T ? player.t : payload.side === TeamNumber.CT ? player.ct : player.all,
-        );
+    payload.steamId,
+    (checksum, player) => {
+      merger.add(
+        checksum,
+        payload.side === TeamNumber.T ? player.t : payload.side === TeamNumber.CT ? player.ct : player.all,
+      );
     },
-    { allowPartial: true },
   );
   return merger.summary;
 }

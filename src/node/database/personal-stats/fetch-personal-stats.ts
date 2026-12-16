@@ -1,10 +1,6 @@
 import { Game, TeamNumber } from 'csdm/common/types/counter-strike';
-import type {
-  FetchPersonalStatsPayload,
-  PersonalMatchStats,
-  PersonalStatsSummary,
-} from 'csdm/common/types/personal-stats';
-import { loadDemoCaches } from 'csdm/node/demo-cache/demo-cache-service';
+import type { FetchPersonalStatsPayload, PersonalStatsSummary } from 'csdm/common/types/personal-stats';
+import { loadPlayerMetrics } from 'csdm/node/demo-cache/demo-cache-service';
 import { db } from 'csdm/node/database/database';
 import { aggregatePersonalStats } from './aggregate-personal-stats';
 
@@ -26,17 +22,12 @@ export async function fetchPersonalStats(payload: FetchPersonalStatsPayload): Pr
     (match) =>
       (!payload.mapName || match.mapName === payload.mapName) && (!payload.source || match.source === payload.source),
   );
-  const facts: PersonalMatchStats[] = [];
-  let result: PersonalStatsSummary | undefined;
-  await loadDemoCaches(
+  const facts = await loadPlayerMetrics(
     selected.map((match) => match.checksum),
-    (cache, index, total) => {
-      facts.push(...cache.metrics.filter((player) => player.steamId === payload.steamId));
-      if (index === total) result = aggregatePersonalStats(facts, payload, selected.length);
-    },
+    payload.steamId,
     { allowPartial: true },
   );
-  const summary = result ?? aggregatePersonalStats(facts, payload, selected.length);
+  const summary = aggregatePersonalStats(facts, payload, selected.length);
   summary.mapNames = [...new Set(library.map((match) => match.mapName))].sort();
   return summary;
 }

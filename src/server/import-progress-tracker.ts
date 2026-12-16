@@ -12,6 +12,30 @@ export class ImportProgressTracker {
   private cacheDirectory: DemoCacheDirectory | null = null;
   private queuePaused = false;
   private effectiveConcurrency = 2;
+  private zipOffer: ImportProgress['zipOffer'];
+  private checkingArchives = 0;
+
+  // A failed ZIP may be replaced, moved or disabled while another demo is still being
+  // parsed. Drop the obsolete failure so the queued DEM is counted only once.
+  reconcileArchiveFailures(failures: ReadonlyMap<string, string>) {
+    for (const [key, file] of this.files) {
+      if (file.status === 'failed' && file.reason === 'archive' && !failures.has(key)) {
+        this.update(key, 'skipped', { reason: 'removed' });
+      }
+    }
+  }
+
+  setZipOffer(offer?: ImportProgress['zipOffer'], checking = 0) {
+    if (
+      this.zipOffer?.bytes === offer?.bytes &&
+      this.zipOffer?.count === offer?.count &&
+      this.checkingArchives === checking
+    )
+      return;
+    this.zipOffer = offer;
+    this.checkingArchives = checking;
+    this.onChange();
+  }
 
   setQueueState(paused: boolean, concurrency: number) {
     if (this.queuePaused === paused && this.effectiveConcurrency === concurrency) return;
@@ -45,7 +69,11 @@ export class ImportProgressTracker {
     this.onChange();
   }
 
-  update(filePath: string, status: ImportFileStatus, details?: { reason?: string; message?: string }) {
+  update(
+    filePath: string,
+    status: ImportFileStatus,
+    details?: { reason?: string; message?: string; checksum?: string },
+  ) {
     // A filesystem read started before Pause may finish afterward. Observing file stability is not queued work.
     if (this.queuePaused && status === 'waiting') {
       status = 'skipped';
@@ -53,7 +81,12 @@ export class ImportProgressTracker {
     }
     const key = normalizeDemoPath(filePath);
     const previous = this.files.get(key);
-    if (previous?.status === status && previous.reason === details?.reason && previous.message === details?.message)
+    if (
+      previous?.status === status &&
+      previous.reason === details?.reason &&
+      previous.message === details?.message &&
+      previous.checksum === details?.checksum
+    )
       return;
     if (!terminal.has(status) && (previous === undefined || terminal.has(previous.status))) {
       this.newBatchIfFinished();
@@ -107,7 +140,13 @@ export class ImportProgressTracker {
       counts.waiting + counts.pending + counts.analyzing + counts.inserting + counts.caching + counts.profiling;
     const discovering = this.discoveryDepth > 0;
     const isBlocking = discovering || active > 0;
+    const workingFiles = files.filter((file) => !terminal.has(file.status));
+    const priority = (file: ImportFileProgress) =>
+      file.reason === 'extracting' ? 1 : file.status === 'waiting' ? 3 : file.status === 'pending' ? 2 : 0;
+    workingFiles.sort((left, right) => priority(left) - priority(right));
     return {
+      zipOffer: this.zipOffer,
+      checkingArchives: this.checkingArchives,
       queuePaused: this.queuePaused,
       effectiveConcurrency: this.effectiveConcurrency,
       batchId: String(this.batch),
@@ -127,7 +166,7 @@ export class ImportProgressTracker {
       settled,
       percent: files.length === 0 ? 0 : Math.min(isBlocking ? 99 : 100, Math.floor((settled / files.length) * 100)),
       cacheDirectory: this.cacheDirectory,
-      currentFiles: files.filter((file) => !terminal.has(file.status)).slice(0, 10),
+      currentFiles: workingFiles,
       failures: files
         .filter((file) => file.status === 'failed' || (file.status === 'skipped' && file.reason === 'unstable'))
         .map((file) => ({

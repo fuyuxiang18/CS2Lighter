@@ -22,7 +22,14 @@ export async function streamPositionBlocks(
     pendingRows -= rows.length;
   }
   async function flushAll() {
-    for (const [key, rows] of groups) await flush(key, rows);
+    // Parallelize compression only. Preserve stream order at the database boundary.
+    const entries = [...groups.values()];
+    for (let index = 0; index < entries.length; index += 4) {
+      const blocks = await Promise.all(entries.slice(index, index + 4).map(encodePositionBlock));
+      for (const block of blocks) await consume(block);
+    }
+    groups.clear();
+    pendingRows = 0;
     pendingBytes = 0;
   }
   await streamPositionCsv(csvFilePath, (columns, recordBytes) => {

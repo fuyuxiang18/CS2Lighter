@@ -118,7 +118,10 @@ export function calculatePersonalMetrics(matches: PersonalMatchStats[]): Persona
     enemiesFlashed,
     enemyBlindSeconds: sum((round) => round.enemyBlindSeconds),
     teammatesFlashed: sum((round) => round.teammatesFlashed),
-    enemiesPerFlash: divide(enemiesFlashed, flashesThrown),
+    enemiesPerFlash: divide(
+      sum((round) => (!round.shotsIncomplete && round.flashesThrown > 0 ? round.enemiesFlashed : 0)),
+      sum((round) => (round.shotsIncomplete ? 0 : round.flashesThrown)),
+    ),
     equipmentValue,
     moneySpent,
     economyRoundCount: economyRounds.length,

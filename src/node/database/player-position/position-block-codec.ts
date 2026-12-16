@@ -3,6 +3,7 @@ import { deflateRaw, inflateRaw } from 'node:zlib';
 import { promisify } from 'node:util';
 import type { Insertable } from 'kysely';
 import type { PlayerPositionRow } from './player-position-table';
+import type { HabitsPositionSample } from '../habits/aggregate-habits';
 import type { PositionBlockTable } from './position-block-table';
 
 const compress = promisify(deflateRaw);
@@ -116,7 +117,21 @@ export async function encodePositionBlock(rows: PlayerPositionRow[]): Promise<Bl
   };
 }
 
-export async function decodePositionBlock(block: Block): Promise<PlayerPositionRow[]> {
+type HabitRow = HabitsPositionSample & Pick<PlayerPositionRow, 'id'>;
+
+export function decodePositionBlock(block: Block): Promise<PlayerPositionRow[]> {
+  return decodeBlock(block, 'full');
+}
+
+export function decodeHabitBlock(block: Block): Promise<HabitRow[]> {
+  return decodeBlock(block, 'habits');
+}
+
+// Both views validate every numeric value and dictionary reference. Heatmap scans
+// reuse a single scratch row and never materialize inventory or spectator state.
+function decodeBlock(block: Block, mode: 'full'): Promise<PlayerPositionRow[]>;
+function decodeBlock(block: Block, mode: 'habits'): Promise<HabitRow[]>;
+async function decodeBlock(block: Block, mode: 'habits' | 'full'): Promise<(PlayerPositionRow | HabitRow)[]> {
   if (
     block.row_count < 1 ||
     block.row_count > positionBlockMaximumRows ||
@@ -133,38 +148,57 @@ export async function decodePositionBlock(block: Block): Promise<PlayerPositionR
   const strings: unknown = JSON.parse(raw.subarray(12, offset).toString('utf8'));
   if (!Array.isArray(strings) || !strings.every((value) => typeof value === 'string'))
     throw new Error('Invalid position dictionary');
-  const rows: PlayerPositionRow[] = [];
+  const rows: (PlayerPositionRow | HabitRow)[] = [];
+  const scratch = {} as PlayerPositionRow;
   let firstTick = Infinity;
   let lastTick = -Infinity;
   for (let index = 0; index < block.row_count; index++) {
     const id = raw.readBigInt64LE(offset);
     offset += 8;
-    const row = {
-      id: Number.isSafeInteger(Number(id)) ? Number(id) : id.toString(),
-      match_checksum: block.match_checksum,
-      round_number: block.round_number,
-      player_steam_id: block.player_steam_id,
-    } as PlayerPositionRow;
+    const ordinal = Number.isSafeInteger(Number(id)) ? Number(id) : id.toString();
+    const row =
+      mode === 'habits'
+        ? scratch
+        : ({
+            id: ordinal,
+            match_checksum: block.match_checksum,
+            round_number: block.round_number,
+            player_steam_id: block.player_steam_id,
+          } as PlayerPositionRow);
+    const numbers: Record<(typeof numericKeys)[number], number> = row;
+    const labels: Record<(typeof stringKeys)[number], string | null> = row;
     for (const key of numericKeys) {
       const value = raw.readDoubleLE(offset);
       if (!Number.isFinite(value)) throw new Error('Invalid decoded position number');
-      Object.assign(row, { [key]: value });
+      numbers[key] = value;
       offset += 8;
     }
     const flags = raw.readUInt16LE(offset);
     offset += 2;
-    booleanKeys.forEach((key, flag) => {
-      row[key] = (flags & (1 << flag)) !== 0;
-    });
+    if (mode === 'full')
+      booleanKeys.forEach((key, flag) => {
+        row[key] = (flags & (1 << flag)) !== 0;
+      });
     for (const key of stringKeys) {
       const stringIndex = raw.readUInt32LE(offset);
       offset += 4;
       if (stringIndex !== nullString && stringIndex >= strings.length) throw new Error('Invalid position string index');
-      Object.assign(row, { [key]: stringIndex === nullString ? null : strings[stringIndex] });
+      if (mode === 'full') labels[key] = stringIndex === nullString ? null : strings[stringIndex];
     }
     firstTick = Math.min(firstTick, row.tick);
     lastTick = Math.max(lastTick, row.tick);
-    rows.push(row);
+    if (mode === 'full') rows.push(row);
+    else
+      rows.push({
+        id: ordinal,
+        roundNumber: block.round_number,
+        tick: row.tick,
+        side: row.side,
+        isAlive: (flags & 1) !== 0,
+        x: row.x,
+        y: row.y,
+        z: row.z,
+      });
   }
   if (firstTick !== block.first_tick || lastTick !== block.last_tick) throw new Error('Invalid position tick bounds');
   return rows;

@@ -5,8 +5,7 @@ import { AnalysesLink } from './analyses-link';
 import { SettingsButton } from './settings-button';
 import { DemosLink } from './demos-link';
 import { useImportProgress } from 'csdm/ui/imports/import-progress-provider';
-import { MapIcon } from 'csdm/ui/icons/map-icon';
-import { CalendarIcon } from 'csdm/ui/icons/calendar-icon';
+import { useReviewSections, type ReviewPage } from 'csdm/ui/habits/review-sections';
 import { ChevronDownIcon } from 'csdm/ui/icons/chevron-down-icon';
 import { RoutePath } from 'csdm/ui/routes-paths';
 import { LeftBarLink } from './left-bar-link';
@@ -16,28 +15,54 @@ export function LeftBar() {
   const { t } = useLingui();
   const { pathname } = useLocation();
   const { progress } = useImportProgress();
+  const sections = useReviewSections();
+  const links = (pages: ReviewPage[]) =>
+    pages.map((page) => {
+      const { title, icon, url } = sections[page];
+      return (
+        <LeftBarLink
+          key={page}
+          url={url}
+          end={true}
+          tooltip={title}
+          icon={
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d={icon}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.7"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          }
+        />
+      );
+    });
   const isBlocked = !progress || progress.isBlocking;
   const isAdvancedPath = [RoutePath.Demos, RoutePath.Analyses].some((route) => pathname.startsWith(route));
   return (
     <aside className="flex h-full w-sidebar shrink-0 flex-col border-r border-gray-300 bg-gray-75">
       <nav
-        className="flex min-h-0 flex-1 flex-col gap-24 overflow-y-auto p-12"
+        className="flex min-h-0 flex-1 flex-col gap-12 overflow-y-auto p-12"
         aria-label={t`Main navigation`}
         inert={isBlocked}
         aria-disabled={isBlocked}
       >
-        <div className="flex flex-col gap-4 pt-12">
-          <p className="px-12 pb-12 text-caption text-gray-600">
-            <Trans>PERSONAL REVIEW</Trans>
+        <div className="flex flex-col gap-4">
+          <p className="px-12 py-8 text-caption font-semibold text-gray-600">
+            <Trans>Watch</Trans>
           </p>
-          <LeftBarLink
-            icon={<ReviewWorkspaceIcon />}
-            tooltip={<Trans>Review workspace</Trans>}
-            url={RoutePath.Habits}
-            end={true}
-          />
-          <LeftBarLink icon={<MapIcon />} tooltip={<Trans>Map habits</Trans>} url={RoutePath.HabitsMaps} />
-          <LeftBarLink icon={<CalendarIcon />} tooltip={<Trans>Match history</Trans>} url={RoutePath.HabitsMatches} />
+          {links(['home', 'matches', 'deaths', 'duels'])}
+        </div>
+        <div className="flex flex-col gap-4 border-t border-gray-300 pt-8">
+          <p className="px-12 py-8 text-caption font-semibold text-gray-600">
+            <Trans>Improve</Trans>
+          </p>
+          {links(['overview', 'maps', 'style', 'review', 'progress'])}
+        </div>
+        <div className="flex flex-col gap-4 border-t border-gray-300 pt-8">
           <LeftBarLink
             icon={<RecordingIcon />}
             tooltip={<Trans>Recording queue</Trans>}
@@ -70,14 +95,6 @@ function RecordingIcon() {
   return (
     <svg viewBox="0 0 24 24" aria-hidden="true">
       <path d="M3 4h18v16H3V4Zm2 2v12h14V6H5Zm4 2 7 4-7 4V8Z" />
-    </svg>
-  );
-}
-
-function ReviewWorkspaceIcon() {
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <path d="M3 3h8v8H3V3Zm10 0h8v5h-8V3Zm0 7h8v11h-8V10ZM3 13h8v8H3v-8Z" />
     </svg>
   );
 }

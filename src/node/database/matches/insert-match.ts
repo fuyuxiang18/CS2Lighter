@@ -742,50 +742,54 @@ async function insertChickenDeaths({ outputFolderPath, demoName }: InsertOptions
 }
 
 async function insertDemoFromCsv({ outputFolderPath, demoName }: InsertOptions) {
-  return new Promise<void>((resolve, reject) => {
-    const csvFilePath = getCsvFilePath(outputFolderPath, demoName, '_demo.csv');
-    parseFile(csvFilePath, { headers: false })
-      .on('error', reject)
-      .on('data', async (row) => {
-        const date = new Date(row[3]);
-        if (isNaN(date.getTime())) {
-          return reject(new InvalidMatchDate(`Invalid match date: ${row[3]}`));
-        }
+  const csvFilePath = getCsvFilePath(outputFolderPath, demoName, '_demo.csv');
+  const rows: string[][] = [];
+  for await (const row of parseFile(csvFilePath, { headers: false })) {
+    rows.push(row);
+    if (rows.length > 1) break;
+  }
+  if (rows.length !== 1 || rows[0].length !== 16) throw new Error('Invalid demo metadata');
+  const row = rows[0];
+  const date = new Date(row[3]);
+  if (isNaN(date.getTime())) {
+    throw new InvalidMatchDate(`Invalid match date: ${row[3]}`);
+  }
 
-        await db
-          .insertInto('demos')
-          .values({
-            checksum: row[0],
-            game: row[1] as Game,
-            name: row[2],
-            date,
-            source: row[4] as DemoSource,
-            type: row[5] as DemoType,
-            share_code: row[6],
-            map_name: row[7],
-            server_name: row[8],
-            client_name: row[9],
-            tick_count: parseInt(row[10], 10),
-            tickrate: parseInt(row[11], 10),
-            framerate: parseFloat(row[12]),
-            duration: parseFloat(row[13]),
-            network_protocol: parseInt(row[14], 10),
-            build_number: parseInt(row[15], 10),
-          })
-          .onConflict((oc) => {
-            return oc.column('checksum').doUpdateSet({
-              map_name: (b) => b.ref('excluded.map_name'),
-              tick_count: (b) => b.ref('excluded.tick_count'),
-              tickrate: (b) => b.ref('excluded.tickrate'),
-              framerate: (b) => b.ref('excluded.framerate'),
-              duration: (b) => b.ref('excluded.duration'),
-              share_code: (b) => b.ref('excluded.share_code'),
-            });
-          })
-          .execute();
-      })
-      .on('end', resolve);
-  });
+  await db
+    .insertInto('demos')
+    .values({
+      checksum: row[0],
+      game: row[1] as Game,
+      name: row[2],
+      date,
+      source: row[4] as DemoSource,
+      type: row[5] as DemoType,
+      share_code: row[6],
+      map_name: row[7],
+      server_name: row[8],
+      client_name: row[9],
+      tick_count: parseInt(row[10], 10),
+      tickrate: parseInt(row[11], 10),
+      framerate: parseFloat(row[12]),
+      duration: parseFloat(row[13]),
+      network_protocol: parseInt(row[14], 10),
+      build_number: parseInt(row[15], 10),
+    })
+    .onConflict((oc) => {
+      return oc.column('checksum').doUpdateSet({
+        date: (b) => b.ref('excluded.date'),
+        source: (b) => b.ref('excluded.source'),
+        build_number: (b) => b.ref('excluded.build_number'),
+        network_protocol: (b) => b.ref('excluded.network_protocol'),
+        map_name: (b) => b.ref('excluded.map_name'),
+        tick_count: (b) => b.ref('excluded.tick_count'),
+        tickrate: (b) => b.ref('excluded.tickrate'),
+        framerate: (b) => b.ref('excluded.framerate'),
+        duration: (b) => b.ref('excluded.duration'),
+        share_code: (b) => b.ref('excluded.share_code'),
+      });
+    })
+    .execute();
 }
 
 async function insertMatchFromCsv({ outputFolderPath, demoName }: InsertOptions) {

@@ -1,87 +1,23 @@
 import React, { useState, type ReactNode } from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
-import type { ImportFileStatus, ImportProgress } from 'csdm/common/types/import-progress';
+import type { ImportFileProgress, ImportFileStatus, ImportProgress } from 'csdm/common/types/import-progress';
+import { getImportWorkload } from 'csdm/common/import-workload';
 import { RendererClientMessageName } from 'csdm/server/messages/renderer-client-message-name';
 import { Button } from 'csdm/ui/components/buttons/button';
 import { useWebSocketClient } from 'csdm/ui/hooks/use-web-socket-client';
 import { useSettingsOverlay } from 'csdm/ui/settings/use-settings-overlay';
 import { SettingsCategory } from 'csdm/ui/settings/settings-category';
+import { ZipImportOffer } from 'csdm/ui/settings/folders/demo-archive-extraction-settings';
 import { useImportProgress } from './import-progress-provider';
-import { DemoCacheLocation } from './demo-cache-location';
-import { ImportQueueControls } from './import-queue-controls';
+import { ImportFileAction, ImportQueueControls } from './import-queue-controls';
 
-export function ImportProgressGate({ children }: { children: ReactNode }) {
-  const { progress, failed, refresh } = useImportProgress();
-  const { openSettings } = useSettingsOverlay();
-
-  return (
-    <>
-      {!progress && (
-        <div className="shrink-0 border-b border-gray-300 p-12">
-          <div className="flex flex-col gap-16 text-gray-900" role="status">
-            <h1 className="text-title">
-              <Trans>Preparing your demo library</Trans>
-            </h1>
-            {failed ? (
-              <p role="alert">
-                <Trans>Import status is unavailable. Retry the connection to continue.</Trans>
-              </p>
-            ) : (
-              <p>
-                <Trans>Checking folder and analysis progress…</Trans>
-              </p>
-            )}
-            <div className="flex flex-wrap gap-12">
-              {failed && (
-                <Button onClick={refresh}>
-                  <Trans>Retry connection</Trans>
-                </Button>
-              )}
-              <Button onClick={() => openSettings(SettingsCategory.Folders)}>
-                <Trans>Manage demo folders</Trans>
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-      {progress && (progress.isBlocking || progress.queuePaused || progress.failures.length > 0) && (
-        <div className="shrink-0 border-b border-gray-300 bg-gray-50 p-12 text-gray-900">
-          <p className="mb-8 text-body-strong" role="status">
-            <Trans>Imports run in the background. Ready matches remain available.</Trans>
-          </p>
-          <ImportQueueControls />
-          <details className="mt-8 overflow-y-auto">
-            <summary className="cursor-pointer text-blue-500">
-              <Trans>Import progress and files</Trans>
-            </summary>
-            <ImportProgressDetails progress={progress} />
-          </details>
-        </div>
-      )}
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
-    </>
-  );
+function filename(filePath: string) {
+  return filePath.split(/[\\/]/).pop();
 }
 
-function ImportProgressDetails({ progress }: { progress: ImportProgress }) {
+function useStageLabel() {
   const { t } = useLingui();
-  const client = useWebSocketClient();
-  const { openSettings } = useSettingsOverlay();
-  const [retrying, setRetrying] = useState(false);
-  const [retryFailed, setRetryFailed] = useState(false);
-  const percent = Math.max(0, Math.min(100, Math.round(progress.percent)));
-  const completed = progress.completed;
-  const total = progress.total;
-  const settled = progress.settled;
-  const failed = progress.failed;
-  const skipped = progress.skipped;
-  const waiting = progress.waiting;
-  const pending = progress.pending;
-  const analyzing = progress.analyzing;
-  const inserting = progress.inserting;
-  const caching = progress.caching;
-  const profiling = progress.profiling;
-  const statusLabels: Record<ImportFileStatus, string> = {
+  const labels: Record<ImportFileStatus, string> = {
     waiting: t`Waiting for file to finish writing`,
     pending: t`Queued`,
     analyzing: t`Parsing demo`,
@@ -92,6 +28,104 @@ function ImportProgressDetails({ progress }: { progress: ImportProgress }) {
     failed: t`Failed`,
     skipped: t`Skipped`,
   };
+  return (file: ImportFileProgress) => {
+    if (file.reason === 'checking') return t`Checking demo`;
+    if (file.reason === 'archive') return t`Waiting to extract`;
+    if (file.reason === 'extracting') return t`Extracting`;
+    return labels[file.status];
+  };
+}
+
+function ImportMeter({ progress }: { progress: ImportProgress }) {
+  const { t } = useLingui();
+  const label = useStageLabel();
+  const { total, settled, percent } = getImportWorkload(progress);
+  const file = progress.currentFiles[0];
+  const checking = progress.checkingArchives ?? 0;
+  return (
+    <div className="min-w-0 flex-1">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-12 gap-y-4">
+        <span className="text-body-strong tabular-nums" role="status">
+          {progress.queuePaused ? (
+            <Trans>Queue paused</Trans>
+          ) : total > 0 ? (
+            <Trans>
+              {settled} / {total} processed
+            </Trans>
+          ) : checking > 0 ? (
+            <Trans>Checking {checking} archives</Trans>
+          ) : progress.isBlocking ? (
+            <Trans>Finding demo files…</Trans>
+          ) : progress.failures.length ? (
+            <Trans>Files need attention</Trans>
+          ) : (
+            <Trans>Local library ready</Trans>
+          )}
+        </span>
+        {file && (
+          <span className="min-w-0 flex-1 truncate text-gray-700" title={file.filePath}>
+            {label(file)} · {filename(file.filePath)}
+          </span>
+        )}
+        {total > 0 && <span className="ml-auto text-body-strong text-accent tabular-nums">{percent}%</span>}
+      </div>
+      {total > 0 && (
+        <div
+          role="progressbar"
+          aria-label={t`Demo import progress`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percent}
+          className="mt-8 h-4 overflow-hidden rounded-full bg-gray-300"
+        >
+          <div className="h-full rounded-full bg-accent transition-all" style={{ width: percent + '%' }} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function ImportProgressGate({ children }: { children: ReactNode }) {
+  const { progress, failed, refresh } = useImportProgress();
+  const { openSettings } = useSettingsOverlay();
+  const [hidden, setHidden] = useState('');
+  const running = progress && (progress.isBlocking || progress.queuePaused || Boolean(progress.checkingArchives));
+  const attention = progress && progress.failures.length > 0 && progress.batchId !== hidden;
+  return (
+    <>
+      {failed && (
+        <div role="alert" className="flex flex-wrap items-center gap-12 border-b border-gray-300 p-12">
+          <Trans>Import status unavailable</Trans>
+          <Button onClick={refresh}>
+            <Trans>Retry connection</Trans>
+          </Button>
+        </div>
+      )}
+      {progress?.zipOffer && !progress.queuePaused && <ZipImportOffer offer={progress.zipOffer} dismissible={true} />}
+      {progress && (running || attention) && (
+        <div className="flex shrink-0 flex-wrap items-center gap-12 border-b border-gray-300 bg-gray-100 px-16 py-12 text-gray-900">
+          <ImportMeter progress={progress} />
+          {running && <ImportQueueControls compact={true} />}
+          <Button onClick={() => openSettings(SettingsCategory.Folders)}>
+            <Trans>View queue</Trans>
+          </Button>
+          {!running && (
+            <Button onClick={() => setHidden(progress.batchId)}>
+              <Trans>Dismiss</Trans>
+            </Button>
+          )}
+        </div>
+      )}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">{children}</div>
+    </>
+  );
+}
+
+function ImportFailures({ progress }: { progress: ImportProgress }) {
+  const { t } = useLingui();
+  const client = useWebSocketClient();
+  const [retrying, setRetrying] = useState(false);
+  const [retryFailed, setRetryFailed] = useState(false);
   const reasonLabels: Record<string, string> = {
     incomplete: t`This recording is incomplete or is not a supported CS2 demo.`,
     unstable: t`This file is still changing. It will be checked again automatically.`,
@@ -99,8 +133,7 @@ function ImportProgressDetails({ progress }: { progress: ImportProgress }) {
     insertion: t`The parsed match could not be saved. Check the database and retry.`,
     cache: t`The demo cache could not be generated. Check the cache folder and retry.`,
     unavailable: t`The file could not be read. Check that the folder is available.`,
-    cancelled: t`Analysis was cancelled. Retry when you are ready.`,
-    stopped: t`Import stopped before this file was ready.`,
+    archive: t`Check archive integrity, write permissions and free disk space.`,
   };
   const retry = async () => {
     setRetrying(true);
@@ -114,120 +147,68 @@ function ImportProgressDetails({ progress }: { progress: ImportProgress }) {
       setRetrying(false);
     }
   };
-
   return (
-    <section className="flex min-w-0 flex-col gap-16 py-12 text-gray-900">
-      <div className="flex flex-wrap items-start justify-between gap-12">
-        <div className="min-w-0">
-          <h1 className="text-title">
-            {progress.isBlocking ? <Trans>Preparing your demo library</Trans> : <Trans>Import results</Trans>}
-          </h1>
-          <p className="mt-8 text-gray-700">
-            {progress.isBlocking ? (
-              <Trans>You can browse ready matches while this batch continues.</Trans>
-            ) : (
-              <Trans>Ready matches are available. Review the files below before retrying.</Trans>
-            )}
-          </p>
+    <div className="flex flex-col gap-8">
+      {progress.failures.map((failure) => (
+        <div key={failure.filePath} className="rounded-8 border border-gray-300 p-12">
+          <p className="text-body-strong break-all select-text">{failure.filePath}</p>
+          <p className="mt-4 text-orange-500">{reasonLabels[failure.reason] ?? t`This demo could not be imported.`}</p>
+          {failure.message && (
+            <details className="mt-8 text-caption text-gray-700">
+              <summary className="cursor-pointer">
+                <Trans>Technical details</Trans>
+              </summary>
+              <p className="mt-4 break-all select-text">{failure.message}</p>
+            </details>
+          )}
         </div>
-        <Button onClick={() => openSettings(SettingsCategory.Folders)}>
-          <Trans>Manage demo folders</Trans>
-        </Button>
-      </div>
-      <div className="flex flex-col gap-8" role="status">
-        <div className="flex flex-wrap justify-between gap-8 text-body-strong">
-          <p>
-            {total === 0 && progress.phase === 'discovering' ? (
-              <Trans>Finding demo files…</Trans>
-            ) : (
-              <Trans>
-                {settled} of {total} files processed
-              </Trans>
-            )}
-          </p>
-          <p>{percent}%</p>
-        </div>
-        <div
-          role="progressbar"
-          aria-label={t`Demo import progress`}
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={percent}
-          className="h-12 overflow-hidden rounded-full bg-gray-300"
-        >
-          <div className="h-full rounded-full bg-blue-500 transition-all" style={{ width: `${percent}%` }} />
-        </div>
-        <p className="text-gray-700">
-          <Trans>
-            {completed} ready · {failed} failed · {skipped} skipped · {waiting} waiting · {pending} queued
-          </Trans>
-        </p>
-        <p className="text-gray-700">
-          <Trans>
-            {analyzing} parsing · {inserting} saving · {caching} generating cache · {profiling} building profile
-          </Trans>
-        </p>
-        <p className="text-caption text-gray-700">
-          <Trans>Progress counts files that have finished processing, including failures and skips.</Trans>
-        </p>
-      </div>
-      {progress.currentFiles.length > 0 && (
-        <ul className="flex flex-col gap-8">
-          {progress.currentFiles.map((file) => {
-            const index = file.index;
-            return (
-              <li
-                key={file.filePath}
-                className="flex flex-wrap items-start justify-between gap-8 rounded-4 border border-gray-300 p-12"
-              >
-                <div className="min-w-0 flex-1">
-                  <p className="text-body-strong text-blue-500">
-                    <Trans>
-                      File {index} of {total}
-                    </Trans>{' '}
-                    · {statusLabels[file.status]}
-                  </p>
-                  <p className="mt-4 break-all">{file.filePath}</p>
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <DemoCacheLocation directory={progress.cacheDirectory} />
-      {progress.failures.length > 0 && (
-        <div className="flex flex-col gap-12">
-          <h2 className="text-subtitle">
-            <Trans>Files to review</Trans>
-          </h2>
-          {progress.failures.map((failure) => (
-            <div key={failure.filePath} className="rounded-4 border border-gray-300 p-12">
-              <p className="text-body-strong break-all">{failure.filePath}</p>
-              <p className="mt-4 wrap-break-word text-orange-500">
-                {reasonLabels[failure.reason] ?? t`This demo could not be imported.`}
-              </p>
-              {failure.message && (
-                <details className="mt-8 text-caption text-gray-700">
-                  <summary className="cursor-pointer">
-                    <Trans>Technical details</Trans>
-                  </summary>
-                  <p className="mt-4 break-all">{failure.message}</p>
-                </details>
-              )}
-            </div>
-          ))}
-          {!progress.isBlocking && (
+      ))}
+      {!progress.isBlocking &&
+        !progress.queuePaused &&
+        progress.failures.some(({ reason }) => reason !== 'unstable') && (
+          <div>
             <Button isDisabled={retrying} onClick={retry}>
               <Trans>Retry files needing attention</Trans>
             </Button>
-          )}
-          {retryFailed && (
-            <p role="alert" className="text-red-500">
-              <Trans>Retry could not start. Check the folders and try again.</Trans>
-            </p>
-          )}
-        </div>
+          </div>
+        )}
+      {retryFailed && (
+        <p role="alert" className="text-red-500">
+          <Trans>Retry could not start. Check the folders and try again.</Trans>
+        </p>
       )}
+    </div>
+  );
+}
+
+export function ImportProgressDetails({ progress }: { progress: ImportProgress }) {
+  const label = useStageLabel();
+  const { completed, failed, skipped, pending } = progress;
+  return (
+    <section className="flex min-w-0 flex-col gap-12 rounded-12 border border-gray-300 bg-gray-100 p-16 text-gray-900">
+      <ImportMeter progress={progress} />
+      <div className="flex flex-wrap items-center justify-between gap-8">
+        <span className="text-caption text-gray-700">
+          <Trans>
+            {completed} ready · {pending} queued · {skipped} skipped · {failed} failed
+          </Trans>
+        </span>
+        <ImportQueueControls />
+      </div>
+      {progress.currentFiles.length > 0 && (
+        <ul className="overflow-y-auto" style={{ maxHeight: '32vh' }}>
+          {progress.currentFiles.map((file) => (
+            <li key={file.filePath} className="flex flex-wrap items-center gap-8 border-t border-gray-300 py-8">
+              <span className="text-accent">{label(file)}</span>
+              <span className="min-w-0 flex-1 truncate select-text" title={file.filePath}>
+                {filename(file.filePath)}
+              </span>
+              <ImportFileAction file={file} />
+            </li>
+          ))}
+        </ul>
+      )}
+      {progress.failures.length > 0 && <ImportFailures progress={progress} />}
     </section>
   );
 }

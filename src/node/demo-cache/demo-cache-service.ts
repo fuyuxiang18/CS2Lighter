@@ -1,4 +1,6 @@
-import type { DemoDataCache } from 'csdm/common/types/demo-data-cache';
+import type { PersonalMatchStats } from 'csdm/common/types/personal-stats';
+import type { CacheSelection } from './indexed-cache';
+import type { CachedPlayerHabits, DemoDataCache } from 'csdm/common/types/demo-data-cache';
 import { computePersonalMatchStats } from 'csdm/node/database/personal-stats/compute-personal-match-stats';
 import { getDemoCacheDirectory } from './cache-directory';
 import { DEMO_CACHE_SCHEMA_VERSION, deleteCacheFile, readCacheFile, writeCacheFile } from './cache-storage';
@@ -7,7 +9,12 @@ import { buildDemoHabits } from './build-demo-habits';
 import { getDemoCacheGeneration } from './invalidate-demo-cache';
 import { demoCacheProgress } from './demo-cache-progress';
 import { MatchImportIncompleteError, isMatchImportActive } from 'csdm/node/database/matches/match-import-state';
-import { CACHE_CALCULATIONS, isDemoCacheCurrent, planCacheCalculations } from './cache-calculations';
+import {
+  CACHE_CALCULATIONS,
+  isDemoCacheCurrent,
+  planCacheCalculations,
+  spatialUpgradePlayers,
+} from './cache-calculations';
 
 const inFlight = new Map<string, { generation: number; promise: Promise<DemoDataCache> }>();
 const failures = new Map<string, { checksum: string; message: string }>();
@@ -74,11 +81,18 @@ async function readOrBuild(checksum: string, demoPath?: string): Promise<DemoDat
         const current = await getDemoCacheDescriptor(checksum);
         const reusable = readGeneration === generation ? saved : undefined;
         const plan = planCacheCalculations(reusable, current.revision);
-        const habitsBySteamId = plan.habits
-          ? await buildDemoHabits(current.match, controller.signal)
-          : reusable!.habitsBySteamId;
-        controller.signal.throwIfAborted();
         const metrics = plan.metrics ? await computePersonalMatchStats(checksum) : reusable!.metrics;
+        controller.signal.throwIfAborted();
+        let habitsBySteamId: DemoDataCache['habitsBySteamId'];
+        if (!plan.habits) habitsBySteamId = reusable!.habitsBySteamId;
+        else if (reusable?.revision === current.revision && (reusable.calculations?.habits ?? 1) === 1) {
+          const changed = spatialUpgradePlayers(reusable, metrics);
+          habitsBySteamId = changed.length
+            ? { ...reusable.habitsBySteamId, ...(await buildDemoHabits(current.match, controller.signal, changed)) }
+            : reusable.habitsBySteamId;
+        } else {
+          habitsBySteamId = await buildDemoHabits(current.match, controller.signal, metrics);
+        }
         controller.signal.throwIfAborted();
         const fresh = await getDemoCacheDescriptor(checksum);
         if (generation !== getDemoCacheGeneration(checksum) || current.revision !== fresh.revision) {
@@ -124,7 +138,12 @@ async function readOrBuild(checksum: string, demoPath?: string): Promise<DemoDat
 export async function loadDemoCaches(
   checksums: string[],
   onLoaded?: (cache: DemoDataCache, index: number, total: number) => void | Promise<void>,
-  options?: { allowPartial?: boolean },
+  options?: {
+    allowPartial?: boolean;
+    selection?: CacheSelection;
+    discardResults?: boolean;
+    missingAtStartup?: boolean;
+  },
 ): Promise<DemoDataCache[]> {
   const unique = [...new Set(checksums)];
   if (unique.length === 0) return [];
@@ -159,45 +178,68 @@ export async function loadDemoCaches(
         }
       }
     }
-    const entries: { match: DemoDataCache['match']; cache?: DemoDataCache; generation: number; tracked: boolean }[] =
-      [];
-    // Validate files before deciding whether this is an import. Keep file reads sequential, rather than
-    // opening every file in a large library at once. No position queries run on this path.
-    for (const { match, revision, generation } of descriptors) {
-      const saved = await readCacheFile(directory.path, match.checksum).catch(() => undefined);
-      const cache =
-        isDemoCacheCurrent(saved, revision) && generation === getDemoCacheGeneration(match.checksum)
-          ? saved
-          : undefined;
-      entries.push({ match, cache, generation, tracked: cache === undefined });
+    // Bound the set of decoded summaries while consuming a career. Small pages also
+    // keep old schema-3 hits available for immediate reuse by an incremental upgrade.
+    // Startup already enumerated absent files. Report their entire workload before
+    // the first build, even if reading and releasing it in multiple pages.
+    if (options?.missingAtStartup) {
+      for (const { match } of descriptors) if (!isMatchImportActive(match.checksum)) track(match.demoPath);
     }
-    for (const entry of entries)
-      if (entry.tracked && !isMatchImportActive(entry.match.checksum)) track(entry.match.demoPath);
-    for (const [index, entry] of entries.entries()) {
-      const { match } = entry;
-      try {
-        if (isMatchImportActive(match.checksum)) throw new MatchImportIncompleteError(match.checksum, match.demoPath);
-        if (entry.cache && entry.generation !== getDemoCacheGeneration(match.checksum)) {
+    const pageSize = options?.discardResults ? 12 : descriptors.length || 1;
+    for (let start = 0; start < descriptors.length; start += pageSize) {
+      const page = descriptors.slice(start, start + pageSize);
+      const entries: { match: DemoDataCache['match']; cache?: DemoDataCache; generation: number; tracked: boolean }[] =
+        [];
+      // Limit simultaneous file handles and zlib jobs. Consumption stays in request order.
+      for (let i = 0; i < page.length; i += 4) {
+        entries.push(
+          ...(await Promise.all(
+            page.slice(i, i + 4).map(async ({ match, revision, generation }) => {
+              const saved = await readCacheFile(directory.path, match.checksum, options?.selection).catch(
+                () => undefined,
+              );
+              const current = options?.selection
+                ? !planCacheCalculations(saved, revision)[options.selection.section]
+                : isDemoCacheCurrent(saved, revision);
+              const cache = current && generation === getDemoCacheGeneration(match.checksum) ? saved : undefined;
+              return { match, cache, generation, tracked: cache === undefined || !!options?.missingAtStartup };
+            }),
+          )),
+        );
+      }
+      for (const entry of entries)
+        if (entry.tracked && !options?.missingAtStartup && !isMatchImportActive(entry.match.checksum))
+          track(entry.match.demoPath);
+      for (const [index, entry] of entries.entries()) {
+        const { match } = entry;
+        try {
+          if (isMatchImportActive(match.checksum)) throw new MatchImportIncompleteError(match.checksum, match.demoPath);
+          if (entry.cache && entry.generation !== getDemoCacheGeneration(match.checksum)) {
+            entry.cache = undefined;
+            entry.tracked = true;
+            track(match.demoPath);
+          }
+          const cache = entry.cache ?? (await ensureDemoCache(match.checksum, match.demoPath));
+          // Reading one intact section does not repair a failed calculation or a
+          // cancelled refresh of another section. Only a full read/build can clear it.
+          if (!options?.selection) failures.delete(match.demoPath);
+          if (onLoaded) {
+            if (entry.tracked) demoCacheProgress.update(match.demoPath, 'profiling');
+            await onLoaded(cache, start + index + 1, descriptors.length);
+          }
+          if (!options?.discardResults) results.push(cache);
+          // A streaming consumer may merge thousands of games; release already consumed payloads.
           entry.cache = undefined;
-          entry.tracked = true;
-          track(match.demoPath);
-        }
-        const cache = entry.cache ?? (await ensureDemoCache(match.checksum, match.demoPath));
-        failures.delete(match.demoPath);
-        if (onLoaded) {
-          if (entry.tracked) demoCacheProgress.update(match.demoPath, 'profiling');
-          await onLoaded(cache, index + 1, entries.length);
-        }
-        results.push(cache);
-        if (entry.tracked) demoCacheProgress.update(match.demoPath, 'completed');
-      } catch (error) {
-        firstError ??= error;
-        if (error instanceof MatchImportIncompleteError && isMatchImportActive(error.checksum)) continue;
-        if (entry.tracked) {
-          demoCacheProgress.update(match.demoPath, 'failed', {
-            reason: 'cache',
-            message: error instanceof Error ? error.message : String(error),
-          });
+          if (entry.tracked) demoCacheProgress.update(match.demoPath, 'completed');
+        } catch (error) {
+          firstError ??= error;
+          if (error instanceof MatchImportIncompleteError && isMatchImportActive(error.checksum)) continue;
+          if (entry.tracked) {
+            demoCacheProgress.update(match.demoPath, 'failed', {
+              reason: 'cache',
+              message: error instanceof Error ? error.message : String(error),
+            });
+          }
         }
       }
     }
@@ -206,6 +248,39 @@ export async function loadDemoCaches(
   } finally {
     if (reporting) demoCacheProgress.end();
   }
+}
+
+/** Decode only this player's combat section. Migration uses the full reader to preserve existing heatmaps. */
+export async function loadPlayerMetrics(
+  checksums: string[],
+  steamId: string,
+  options?: { allowPartial?: boolean },
+): Promise<PersonalMatchStats[]> {
+  const facts: PersonalMatchStats[] = [];
+  await loadDemoCaches(
+    checksums,
+    (cache) => {
+      const player = cache.metrics.find((item) => item.steamId === steamId && item.checksum === cache.checksum);
+      if (player) facts.push(player);
+    },
+    { ...options, selection: { section: 'metrics', steamId }, discardResults: true },
+  );
+  return facts;
+}
+
+export async function forEachPlayerHabits(
+  checksums: string[],
+  steamId: string,
+  consume: (checksum: string, habits: CachedPlayerHabits) => void,
+) {
+  await loadDemoCaches(
+    checksums,
+    (cache) => {
+      const player = cache.habitsBySteamId[steamId];
+      if (player) consume(cache.checksum, player);
+    },
+    { allowPartial: true, selection: { section: 'habits', steamId }, discardResults: true },
+  );
 }
 
 export async function retryFailedDemoCaches() {

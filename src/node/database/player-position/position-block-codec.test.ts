@@ -3,7 +3,12 @@ import { createHash } from 'node:crypto';
 import { deflateRawSync, inflateRawSync } from 'node:zlib';
 import { TeamNumber, WeaponName } from 'csdm/common/types/counter-strike';
 import type { PlayerPositionRow } from './player-position-table';
-import { decodePositionBlock, encodePositionBlock, positionBlockMaximumRows } from './position-block-codec';
+import {
+  decodeHabitBlock,
+  decodePositionBlock,
+  encodePositionBlock,
+  positionBlockMaximumRows,
+} from './position-block-codec';
 import { positionFromCsv } from './position-csv';
 import { playerPositionRowToPlayerPosition } from './player-position-row-to-player-position';
 
@@ -61,6 +66,25 @@ describe('lossless position blocks', () => {
     expect(block.last_tick).toBe(64);
     const [decoded] = await decodePositionBlock(block);
     expect(Object.is(decoded.z, -0)).toBe(true);
+  });
+
+  it('validates the projected rows and keeps every spatial and life-state field', async () => {
+    const rows = [position(), { ...position(1), is_alive: false, id: '9223372036854775807' }];
+    const block = await encodePositionBlock(rows);
+    expect(await decodeHabitBlock(block)).toEqual(
+      rows.map((row) => ({
+        id: row.id,
+        roundNumber: row.round_number,
+        tick: row.tick,
+        x: row.x,
+        y: row.y,
+        z: row.z,
+        side: row.side,
+        isAlive: row.is_alive,
+      })),
+    );
+    await expect(decodeHabitBlock({ ...block, last_tick: 8 })).rejects.toThrow('tick bounds');
+    await expect(decodeHabitBlock({ ...block, payload_sha256: 'bad' })).rejects.toThrow('integrity');
   });
 
   it('compresses repeated per-tick state without throwing away observations', async () => {

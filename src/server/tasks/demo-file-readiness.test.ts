@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { DemoFileReadiness, getDemoFileFingerprint, shouldSkipDemoImport } from './demo-file-readiness';
+import { DemoFileReadiness, getDemoFileFingerprint, parserRevision, shouldSkipDemoImport } from './demo-file-readiness';
 
 describe('automatic demo import readiness', () => {
+  it('retries a prior parser failure once after an analyzer upgrade without redoing saved or interrupted games', () => {
+    const failed = { fingerprint: '100:1', failed: true, checksum: 'abc', reason: 'analysis' };
+    expect(shouldSkipDemoImport(failed, '100:1', new Set())).toBe(false);
+    expect(shouldSkipDemoImport(failed, '100:1', new Set(['abc']))).toBe(true);
+    expect(shouldSkipDemoImport({ ...failed, parserRevision }, '100:1', new Set())).toBe(true);
+    expect(shouldSkipDemoImport({ ...failed, reason: 'insertion' }, '100:1', new Set())).toBe(true);
+  });
   it('waits for stability even for a file present at startup', () => {
     const readiness = new DemoFileReadiness();
     expect(readiness.isReady('a.dem', '100:1', 0, 10000)).toBe(false);

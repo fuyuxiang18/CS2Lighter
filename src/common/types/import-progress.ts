@@ -13,6 +13,7 @@ export type ImportFileStatus =
 
 export type ImportFileProgress = {
   filePath: string;
+  checksum?: string;
   index: number;
   status: ImportFileStatus;
   reason?: string;
@@ -20,6 +21,8 @@ export type ImportFileProgress = {
 };
 
 export type ImportProgress = {
+  zipOffer?: { count: number; bytes: number };
+  checkingArchives?: number;
   queuePaused: boolean;
   effectiveConcurrency: number;
   batchId: string;

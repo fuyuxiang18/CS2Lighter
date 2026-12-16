@@ -16,10 +16,36 @@ export type PersonalWeaponStats = {
 export type PersonalRoundStats = {
   roundNumber: number;
   startTick: number;
+  /** Optional in older per-demo files. Event pointers always refer to the recorded action. */
+  roundEndTick?: number;
+  /** Missing shot rows undermine throw rates and negative usage claims. */
+  shotsIncomplete?: true;
+  /** Chronological. Kill/death events include post-win combat. Compare to roundEndTick for live action. */
+  killTicks?: number[];
+  enemyDeathTicks?: number[];
+  tradeEligibleDeathTicks?: number[];
+  tradedDeathTicks?: number[];
+  firstKillTick?: number;
+  lastKillTick?: number;
+  tradeKillTick?: number;
+  flashAssistTick?: number;
+  firstUtilityTick?: number;
+  flashThrowTick?: number;
+  utilityThrowTick?: number;
+  utilityDamageTick?: number;
+  firstDamageTick?: number;
+  utilityKillTick?: number;
+  awpKillTick?: number;
+  plantTick?: number;
+  defuseTick?: number;
+  knifeKillTick?: number;
+  /** Live enemy deaths with an identifiable opponent and at least one surviving teammate. */
+  tradeEligibleDeaths?: number;
   openingKillTick: number | null;
   openingDeathTick: number | null;
   deathTick: number | null;
   teamFlashTick: number | null;
+  enemyFlashTick?: number;
   clutchTick: number | null;
   side: PersonalStatsSide;
   won: boolean;

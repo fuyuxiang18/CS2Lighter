@@ -33,6 +33,8 @@ async function invoke(name: IPCChannel): Promise<AppUpdateState> {
 
 describe('application updater', () => {
   beforeEach(async () => {
+    vi.stubEnv('CS2_PARSER_DATA_DIR', '/qa');
+    vi.stubEnv('CS2_PARSER_UPDATE_FEED_URL', 'http://127.0.0.1:12345');
     vi.useFakeTimers();
     vi.clearAllMocks();
     updater.removeAllListeners();
@@ -47,8 +49,18 @@ describe('application updater', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
+  it('skips automatic and manual requests in a directory preview with no manifest', async () => {
+    vi.stubEnv('CS2_PARSER_UPDATE_FEED_URL', undefined);
+    const { initialize } = await import('./auto-updater');
+    vi.clearAllTimers();
+    initialize(false, mocks.prepare);
+    await vi.advanceTimersByTimeAsync(25_000);
+    expect(await invoke(IPCChannel.CheckForUpdates)).toMatchObject({ status: 'unavailable' });
+    expect(updater.checkForUpdates).not.toHaveBeenCalled();
+  });
   it('never installs on an ordinary quit or before a verified download', async () => {
     expect(updater.autoInstallOnAppQuit).toBe(false);
     expect(updater.allowDowngrade).toBe(false);
