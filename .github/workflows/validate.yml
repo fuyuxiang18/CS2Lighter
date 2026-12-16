@@ -25,6 +25,8 @@ jobs:
       - run: go -C tools/analyzer mod tidy -diff
       - run: go -C tools/death-evidence mod tidy -diff
       - run: go -C tools/death-evidence test ./...
+      - run: go -C tools/direct-review mod tidy -diff
+      - run: go -C tools/direct-review test ./...
       # Git's CLAUDE.md symlink is a text placeholder on Windows; validate all application sources explicitly.
       - run: vp check src scripts linter types package.json electron-builder.config.mjs pnpm-workspace.yaml pnpm-lock.yaml
       - run: vp check --no-fmt

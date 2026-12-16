@@ -1,10 +1,4 @@
-import type {
-  OpenDialogOptions,
-  SaveDialogOptions,
-  SaveDialogReturnValue,
-  OpenDialogReturnValue,
-  IpcRendererEvent,
-} from 'electron';
+import type { OpenDialogOptions, SaveDialogOptions, SaveDialogReturnValue, OpenDialogReturnValue } from 'electron';
 import type fs from 'fs-extra';
 import type {
   AiConfiguration,
@@ -35,8 +29,11 @@ import type { getDemoAudioFilePath } from 'csdm/node/demo/get-demo-audio-file-pa
 import type { getCameraPreviewBase64 } from 'csdm/node/filesystem/cameras/get-camera-preview-base64';
 import type { getImageInformation } from 'csdm/node/filesystem/get-image-information';
 
+import type { DirectBridge } from 'csdm/common/types/direct-review';
+
 declare global {
   interface PreloadApi {
+    directReview: DirectBridge;
     getAiConfiguration: () => Promise<AiResult<AiConfiguration>>;
     saveAiConfiguration: (input: SaveAiConfiguration) => Promise<AiResult<AiConfiguration>>;
     getAiReport: (scope: AiReportScope) => Promise<AiResult<AiReportState>>;
@@ -61,7 +58,7 @@ declare global {
     getWebFilePath: (file: File) => string;
     getSystemStartupBehavior: () => Promise<StartupBehavior>;
     updateSystemStartupBehavior: (behavior: StartupBehavior) => Promise<void>;
-    clearStartupArguments: () => void;
+    clearStartupArguments: () => Promise<void>;
     getHlaeExecutablePath: () => Promise<string>;
     getFfmpegExecutablePath: () => Promise<string>;
     getVirtualDubExecutablePath: () => Promise<string>;
@@ -83,7 +80,7 @@ declare global {
     getPathDirectoryName: (path: string) => string;
     getPathBasename: (path: string) => string;
     showMainWindow: () => void;
-    onOpenDemoFile: (callback: (event: IpcRendererEvent, demoPath: string) => void) => () => void;
+    onOpenDemoFile: (callback: (demoPath: string) => void) => () => void;
     onOpenSettings: (callback: () => void) => () => void;
     onToggleSettingsVisibility: (callback: () => void) => () => void;
     onShowAbout: (callback: () => void) => () => void;

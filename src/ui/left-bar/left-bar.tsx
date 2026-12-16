@@ -2,6 +2,7 @@ import React from 'react';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useLocation } from 'react-router';
 import { AnalysesLink } from './analyses-link';
+import { ReturnToDirectReview } from 'csdm/ui/bootstrap/review-mode';
 import { SettingsButton } from './settings-button';
 import { DemosLink } from './demos-link';
 import { useImportProgress } from 'csdm/ui/imports/import-progress-provider';
@@ -85,6 +86,7 @@ export function LeftBar() {
       </nav>
       <div className="flex shrink-0 flex-col gap-8 border-t border-gray-300 p-12">
         <ImportSummary />
+        <ReturnToDirectReview disabled={isBlocked} />
         <SettingsButton />
       </div>
     </aside>

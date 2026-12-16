@@ -14,4 +14,7 @@ if (process.env.CI === 'true') {
   installations.push(installEmbeddedPostgreSql());
 }
 
+if (process.platform === 'win32' && process.arch === 'x64') {
+  installations.push(import('./build-direct-review.mjs'));
+}
 await Promise.all(installations);

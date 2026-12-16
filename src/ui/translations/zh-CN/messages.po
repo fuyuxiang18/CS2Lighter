@@ -246,6 +246,39 @@ msgstr "连接"
 msgid "{secondsBeforeNextTry, plural, one {Retrying in # second…} other {Retrying in # seconds…}}"
 msgstr "{secondsBeforeNextTry, plural, other {# 秒后重试…}}"
 
+#: src/ui/bootstrap/review-mode.tsx
+msgid "The full library folder is unavailable. Direct review can still read your original demos."
+msgstr "完整分析的数据库目录不可用。你仍可直接打开本地录像。"
+
+#: src/ui/bootstrap/review-mode.tsx
+msgid "Could not open the full library."
+msgstr "无法打开完整分析。"
+
+#: src/ui/bootstrap/review-mode.tsx
+msgid "Open full analysis?"
+msgstr "切换到完整分析？"
+
+#: src/ui/bootstrap/review-mode.tsx
+msgid "Full analysis starts the database for heatmaps, detailed reviews and recording. It may automatically import folders configured in the full library."
+msgstr "完整分析会启动数据库，提供热力图、详细复盘和录像功能。之前在完整分析中设置的文件夹可能会自动开始导入。"
+
+#: src/ui/bootstrap/review-mode.tsx
+msgid "Folders added in direct review stay separate. The next normal launch opens direct review."
+msgstr "直读模式添加的文件夹单独管理。下次正常启动时仍进入直读模式。"
+
+#: src/ui/bootstrap/review-mode.tsx
+msgid "Finish or pause active tasks before switching to direct review."
+msgstr "请先完成或暂停进行中的任务，再切换到直读模式。"
+
+#: src/ui/bootstrap/review-mode.tsx
+msgid "Could not close the full library. Try again."
+msgstr "无法关闭完整分析，请重试。"
+
+#: src/ui/bootstrap/review-mode.tsx
+#: src/ui/direct-review/direct-review.tsx
+msgid "Direct review"
+msgstr "直读复盘"
+
 #: src/ui/bootstrap/settings-provider.tsx
 msgid "An error occurred while loading settings."
 msgstr "加载设置时发生了一个错误。"
@@ -1331,6 +1364,7 @@ msgid "Lower"
 msgstr "下层"
 
 #: src/ui/components/inputs/select/radar-level-select.tsx
+#: src/ui/direct-review/round-viewer.tsx
 msgid "Radar level"
 msgstr "雷达楼层"
 
@@ -1446,6 +1480,7 @@ msgid "Total"
 msgstr "总计"
 
 #: src/ui/components/maps-stats.tsx
+#: src/ui/direct-review/round-viewer.tsx
 #: src/ui/habits/match-home.tsx
 #: src/ui/habits/personal-stats-panels.tsx
 #: src/ui/habits/review-matches.tsx
@@ -1485,6 +1520,7 @@ msgid "Impact"
 msgstr "Impact(影响)"
 
 #: src/ui/components/maps-stats.tsx
+#: src/ui/direct-review/match-desk.tsx
 #: src/ui/habits/personal-analysis-panels.tsx
 #: src/ui/habits/personal-stats-panels.tsx
 msgid "K/D"
@@ -2633,6 +2669,442 @@ msgstr "这会覆盖所有应用中由他Steam ID指定的玩家名称"
 msgid "Leave it empty to remove the override."
 msgstr "将其留空以移除覆盖。"
 
+#: src/ui/direct-review/direct-library.tsx
+msgid "Local demos"
+msgstr "本地录像"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Refresh"
+msgstr "刷新"
+
+#: src/ui/direct-review/direct-library.tsx
+#: src/ui/direct-review/direct-review.tsx
+msgid "Add folders"
+msgstr "添加文件夹"
+
+#: src/ui/direct-review/direct-library.tsx
+#: src/ui/direct-review/direct-review.tsx
+msgid "Manage folders"
+msgstr "管理文件夹"
+
+#: src/ui/direct-review/direct-library.tsx
+#: src/ui/settings/folders/include-sub-folders-switch.tsx
+msgid "Include subfolders"
+msgstr "包含子文件夹"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Remove folder"
+msgstr "移除文件夹"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Could not scan {issues} paths"
+msgstr "有 {issues} 个路径无法读取"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Find a demo"
+msgstr "搜索录像"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Select visible"
+msgstr "全选本页"
+
+#: src/ui/direct-review/direct-library.tsx
+#: src/ui/habits/recording-queue-page.tsx
+msgid "Clear selection"
+msgstr "取消选择"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Select {name}"
+msgstr "选择 {name}"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Opened"
+msgstr "已打开"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Saved"
+msgstr "已缓存"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "File modified"
+msgstr "修改时间"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Demo size before compression"
+msgstr "原始录像大小"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "No matching files"
+msgstr "未找到匹配的文件"
+
+#: src/ui/direct-review/direct-library.tsx
+#: src/ui/habits/review-deaths.tsx
+#: src/ui/habits/review-duels.tsx
+msgid "Previous"
+msgstr "上一页"
+
+#: src/ui/direct-review/direct-library.tsx
+#: src/ui/habits/review-deaths.tsx
+#: src/ui/habits/review-duels.tsx
+msgid "Next"
+msgstr "下一页"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Read selected ({count})"
+msgstr "读取所选录像（{count}）"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Summary cache"
+msgstr "摘要缓存"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Open saved summaries ({remaining})"
+msgstr "打开已有摘要（{remaining}）"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Close open reviews and clear summaries? Your original demos stay in place."
+msgstr "关闭正在查看的复盘并清空摘要？原始录像会保留。"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Clear cache"
+msgstr "清空缓存"
+
+#: src/ui/direct-review/direct-library.tsx
+#: src/ui/direct-review/direct-review.tsx
+#: src/ui/habits/habits-identity.tsx
+#: src/ui/habits/match-home.tsx
+#: src/ui/habits/review-workbench.tsx
+msgid "Cancel"
+msgstr "取消"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "File changed. Refresh the list and open it again."
+msgstr "文件已变化，请刷新列表后重新打开。"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "The local demo reader is missing."
+msgstr "找不到本地录像读取程序。"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "This item exceeds the reader limits."
+msgstr "这份录像超过了读取限制。"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Summary unavailable. Open this file to read it again."
+msgstr "摘要已失效，点击该文件可重新读取。"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Unable to access the summary cache."
+msgstr "无法访问摘要缓存。"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Could not read this CS2 demo."
+msgstr "无法读取这份 CS2 录像。"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Could not complete this action. Please try again."
+msgstr "操作失败，请重试。"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "This demo isn't listed. Add its folder or check the subfolder setting."
+msgstr "列表里找不到这场比赛，请添加它所在的文件夹或检查子文件夹设置。"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Looking for local demos…"
+msgstr "正在查找本地录像…"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Finish the current task before opening another demo."
+msgstr "请先完成或取消当前任务，再打开另一场比赛。"
+
+#: src/ui/direct-review/direct-review.tsx
+#: src/ui/habits/habits-identity.tsx
+msgid "Choose folders"
+msgstr "选择文件夹"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Could not save your player selection."
+msgstr "无法保存所选玩家。"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Reading round {number}…"
+msgstr "正在读取第 {number} 回合…"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Clearing cache…"
+msgstr "正在清空缓存…"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "No database"
+msgstr "无需数据库"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Language"
+msgstr "语言"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "English"
+msgstr "English"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Full analysis"
+msgstr "完整分析"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Reading {index} of {total}"
+msgstr "正在读取第 {index} 场，共 {total} 场"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Stopping…"
+msgstr "正在停止…"
+
+#: src/ui/direct-review/direct-review.tsx
+#: src/ui/imports/import-progress-gate.tsx
+msgid "Dismiss"
+msgstr "收起"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Choose your demo folder"
+msgstr "选择录像文件夹"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Open a demo to review it"
+msgstr "打开一场录像开始复盘"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "No CS2 demos found"
+msgstr "未找到 CS2 录像"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Click a file for one match, or select several to combine your stats."
+msgstr "点击文件查看单场比赛，或勾选多场汇总个人数据。"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Read DEM and ZIP files in place. Only the matches you choose are analyzed."
+msgstr "直接读取 DEM 和 ZIP 文件，只解析你选中的比赛。"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "{count} rounds"
+msgstr "{count} 个回合"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "From cache"
+msgstr "已复用摘要"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Direct read"
+msgstr "直接读取"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/match-home.tsx
+#: src/ui/habits/personal-analysis-panels.tsx
+#: src/ui/habits/personal-stats-panels.tsx
+#: src/ui/habits/review-matches.tsx
+msgid "K / D / A"
+msgstr "击杀 / 死亡 / 助攻"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Headshots"
+msgstr "爆头率"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Which player are you?"
+msgstr "哪位玩家是你？"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Your selection is remembered across demos, even if your name changes."
+msgstr "选好后会按账号识别你，换了昵称也能认出。"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/personal-analysis-panels.tsx
+#: src/ui/habits/personal-stats-panels.tsx
+msgid "Round win rate"
+msgstr "回合胜率"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/match-home.tsx
+#: src/ui/match/duels/opening-duels-stats/opening-duels-stats.tsx
+msgid "Opening duels won"
+msgstr "首杀 / 开局交锋"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/personal-stats-panels.tsx
+msgid "Opening kills / deaths"
+msgstr "首杀 / 首死"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/personal-stats-panels.tsx
+#: src/ui/match/rounds/round/players-information.tsx
+msgid "Trade kills"
+msgstr "补枪击杀"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/use-review-labels.ts
+msgid "Traded deaths"
+msgstr "被队友补枪的死亡"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "{matchCount} unique matches · {rounds} rounds"
+msgstr "去重后 {matchCount} 场 · {rounds} 个回合"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Open a match to review its rounds"
+msgstr "点击比赛查看回合"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/habits-dashboard.tsx
+#: src/ui/videos/video-entry.tsx
+msgid "Map"
+msgstr "地图"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/match-home.tsx
+msgid "Rounds won"
+msgstr "赢下 / 参赛回合"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "All rounds"
+msgstr "全部回合"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Opening deaths"
+msgstr "首死"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Opening kills"
+msgstr "首杀"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Multi-kills"
+msgstr "多杀"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Current match"
+msgstr "本场复盘"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Combined stats"
+msgstr "多场汇总"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/habits-identity.tsx
+msgid "Change player"
+msgstr "更换玩家"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Back"
+msgstr "返回"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Forget player"
+msgstr "解除绑定"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Your saved player did not take part in this match."
+msgstr "已绑定的玩家未参加本场比赛。"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/round-radar.tsx
+msgid "Radar unavailable for this map."
+msgstr "暂无此地图的雷达图。"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/match/overview/scoreboard/scoreboard.tsx
+msgid "Loading…"
+msgstr "正在加载……"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/death-review-detail.tsx
+#: src/ui/habits/death-review-preview.tsx
+#: src/ui/habits/round-radar.tsx
+#: src/ui/habits/round-replay.tsx
+msgid "You"
+msgstr "你"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Auto"
+msgstr "自动"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Upper level"
+msgstr "上层"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Lower level"
+msgstr "下层"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/round-radar.tsx
+msgid "Recorded player positions and facing directions"
+msgstr "已记录的玩家位置与朝向"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/round-radar.tsx
+msgid "No position at this instant"
+msgstr "此刻没有位置记录"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/match-home.tsx
+#: src/ui/habits/personal-stats-panels.tsx
+#: src/ui/habits/review-matches.tsx
+#: src/ui/habits/round-replay.tsx
+msgid "Loss"
+msgstr "负"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/personal-stats-panels.tsx
+#: src/ui/match/grenades/stats/labels/fire-labels.tsx
+#: src/ui/match/grenades/stats/labels/he-grenade-labels.tsx
+msgid "Damage"
+msgstr "伤害"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Replay timeline"
+msgstr "回放时间轴"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/death-review-preview.tsx
+#: src/ui/habits/round-replay.tsx
+msgid "Pause"
+msgstr "暂停"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/death-review-preview.tsx
+#: src/ui/habits/round-replay.tsx
+msgid "Play"
+msgstr "播放"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Playback speed"
+msgstr "播放速度"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Play this round"
+msgstr "播放本回合"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "No positions for this round."
+msgstr "本回合没有位置记录。"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Positions are read on demand and kept in memory."
+msgstr "播放时读取轨迹，仅保留在内存中。"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Eliminations"
+msgstr "击杀事件"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Play from two seconds before this event"
+msgstr "从事件前两秒播放"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/review-duels.tsx
+#: src/ui/habits/use-death-review-copy.ts
+#: src/ui/search/filters/kills-filter.tsx
+msgid "Headshot"
+msgstr "爆头"
+
 #: src/ui/habits/ai-report-content.tsx
 msgid "View evidence ({count})"
 msgstr "查看依据（{count} 个回合）"
@@ -3344,13 +3816,6 @@ msgid "Bullet damage event"
 msgstr "弹道伤害事件"
 
 #: src/ui/habits/death-review-detail.tsx
-#: src/ui/habits/death-review-preview.tsx
-#: src/ui/habits/round-radar.tsx
-#: src/ui/habits/round-replay.tsx
-msgid "You"
-msgstr "你"
-
-#: src/ui/habits/death-review-detail.tsx
 msgid "Environment"
 msgstr "环境"
 
@@ -3450,16 +3915,6 @@ msgstr "这个片段没有已保存的位置数据。"
 #: src/ui/habits/round-replay.tsx
 msgid "Review clip time"
 msgstr "复盘片段时间"
-
-#: src/ui/habits/death-review-preview.tsx
-#: src/ui/habits/round-replay.tsx
-msgid "Pause"
-msgstr "暂停"
-
-#: src/ui/habits/death-review-preview.tsx
-#: src/ui/habits/round-replay.tsx
-msgid "Play"
-msgstr "播放"
 
 #: src/ui/habits/death-review-preview.tsx
 msgid "Loop clip"
@@ -3593,11 +4048,6 @@ msgid "Review filters"
 msgstr "复盘筛选"
 
 #: src/ui/habits/habits-dashboard.tsx
-#: src/ui/videos/video-entry.tsx
-msgid "Map"
-msgstr "地图"
-
-#: src/ui/habits/habits-dashboard.tsx
 msgid "All maps"
 msgstr "全部地图"
 
@@ -3702,10 +4152,6 @@ msgid "Show more evidence"
 msgstr "显示更多片段"
 
 #: src/ui/habits/habits-identity.tsx
-msgid "Change player"
-msgstr "更换玩家"
-
-#: src/ui/habits/habits-identity.tsx
 msgid "Change the linked account"
 msgstr "更换绑定账号"
 
@@ -3724,10 +4170,6 @@ msgstr "1. 添加录像文件夹"
 #: src/ui/habits/habits-identity.tsx
 msgid "Choose the folders where your downloaded demos are saved."
 msgstr "选择已下载 demo 的保存文件夹。"
-
-#: src/ui/habits/habits-identity.tsx
-msgid "Choose folders"
-msgstr "选择文件夹"
 
 #: src/ui/habits/habits-identity.tsx
 msgid "2. Find your account in a demo"
@@ -3752,12 +4194,6 @@ msgstr "完整昵称，包含符号"
 #: src/ui/habits/habits-identity.tsx
 msgid "Find my account"
 msgstr "查找我的账号"
-
-#: src/ui/habits/habits-identity.tsx
-#: src/ui/habits/match-home.tsx
-#: src/ui/habits/review-workbench.tsx
-msgid "Cancel"
-msgstr "取消"
 
 #: src/ui/habits/habits-identity.tsx
 msgid "Looking through analyzed matches…"
@@ -3867,31 +4303,8 @@ msgid "Recording setup"
 msgstr "录制设置"
 
 #: src/ui/habits/match-home.tsx
-#: src/ui/habits/personal-stats-panels.tsx
-#: src/ui/habits/review-matches.tsx
-#: src/ui/habits/round-replay.tsx
-msgid "Loss"
-msgstr "负"
-
-#: src/ui/habits/match-home.tsx
 msgid "Scoreboard"
 msgstr "计分板"
-
-#: src/ui/habits/match-home.tsx
-msgid "Rounds won"
-msgstr "赢下 / 参赛回合"
-
-#: src/ui/habits/match-home.tsx
-#: src/ui/habits/personal-analysis-panels.tsx
-#: src/ui/habits/personal-stats-panels.tsx
-#: src/ui/habits/review-matches.tsx
-msgid "K / D / A"
-msgstr "击杀 / 死亡 / 助攻"
-
-#: src/ui/habits/match-home.tsx
-#: src/ui/match/duels/opening-duels-stats/opening-duels-stats.tsx
-msgid "Opening duels won"
-msgstr "首杀 / 开局交锋"
 
 #: src/ui/habits/match-home.tsx
 msgid "ADR vs previous {count} comparable matches"
@@ -4382,11 +4795,6 @@ msgid "Recent matches"
 msgstr "最近一组比赛"
 
 #: src/ui/habits/personal-analysis-panels.tsx
-#: src/ui/habits/personal-stats-panels.tsx
-msgid "Round win rate"
-msgstr "回合胜率"
-
-#: src/ui/habits/personal-analysis-panels.tsx
 msgid "Same map, source, mode and build"
 msgstr "地图、来源、模式和版本相同"
 
@@ -4600,10 +5008,6 @@ msgid "Deaths per round"
 msgstr "回合均死亡"
 
 #: src/ui/habits/personal-stats-panels.tsx
-msgid "Opening kills / deaths"
-msgstr "首杀 / 首死"
-
-#: src/ui/habits/personal-stats-panels.tsx
 #: src/ui/habits/review-duels.tsx
 msgid "Opening duel success"
 msgstr "首杀对决成功率"
@@ -4624,11 +5028,6 @@ msgstr "取得首杀后的回合胜率"
 #: src/ui/habits/personal-stats-panels.tsx
 msgid "{openingKillRoundWins} rounds won after your opening kill"
 msgstr "取得首杀后赢下 {openingKillRoundWins} 个回合"
-
-#: src/ui/habits/personal-stats-panels.tsx
-#: src/ui/match/rounds/round/players-information.tsx
-msgid "Trade kills"
-msgstr "补枪击杀"
 
 #: src/ui/habits/personal-stats-panels.tsx
 msgid "Within five seconds"
@@ -4856,12 +5255,6 @@ msgid "Kills"
 msgstr "击杀数"
 
 #: src/ui/habits/personal-stats-panels.tsx
-#: src/ui/match/grenades/stats/labels/fire-labels.tsx
-#: src/ui/match/grenades/stats/labels/he-grenade-labels.tsx
-msgid "Damage"
-msgstr "伤害"
-
-#: src/ui/habits/personal-stats-panels.tsx
 msgid "Shots fired"
 msgstr "开火次数"
 
@@ -4938,10 +5331,6 @@ msgstr "先选择交战片段，再统一开始录制。重启软件后，待录
 #: src/ui/habits/recording-queue-page.tsx
 msgid "Select up to 20 waiting events"
 msgstr "勾选前 20 个待录片段"
-
-#: src/ui/habits/recording-queue-page.tsx
-msgid "Clear selection"
-msgstr "取消选择"
 
 #: src/ui/habits/recording-queue-page.tsx
 msgid "Start selected recordings"
@@ -5306,16 +5695,6 @@ msgstr "当前筛选下没有死亡记录。"
 
 #: src/ui/habits/review-deaths.tsx
 #: src/ui/habits/review-duels.tsx
-msgid "Previous"
-msgstr "上一页"
-
-#: src/ui/habits/review-deaths.tsx
-#: src/ui/habits/review-duels.tsx
-msgid "Next"
-msgstr "下一页"
-
-#: src/ui/habits/review-deaths.tsx
-#: src/ui/habits/review-duels.tsx
 msgid "Could not update the recording queue."
 msgstr "录像队列更新失败。"
 
@@ -5383,12 +5762,6 @@ msgstr "对手"
 #: src/ui/search/results/result-row.tsx
 msgid "Round {roundNumber}"
 msgstr "回合 {roundNumber}"
-
-#: src/ui/habits/review-duels.tsx
-#: src/ui/habits/use-death-review-copy.ts
-#: src/ui/search/filters/kills-filter.tsx
-msgid "Headshot"
-msgstr "爆头"
 
 #: src/ui/habits/review-duels.tsx
 msgid "Dealt {damageGiven} / taken {damageTaken}"
@@ -5754,20 +6127,8 @@ msgid "Start this practice"
 msgstr "开始这项练习"
 
 #: src/ui/habits/round-radar.tsx
-msgid "Radar unavailable for this map."
-msgstr "暂无此地图的雷达图。"
-
-#: src/ui/habits/round-radar.tsx
-msgid "Recorded player positions and facing directions"
-msgstr "已记录的玩家位置与朝向"
-
-#: src/ui/habits/round-radar.tsx
 msgid "Last living position"
 msgstr "最后存活位置"
-
-#: src/ui/habits/round-radar.tsx
-msgid "No position at this instant"
-msgstr "此刻没有位置记录"
 
 #: src/ui/habits/round-replay.tsx
 msgid "Opening kill"
@@ -7229,10 +7590,6 @@ msgid "Opening conversion"
 msgstr "首杀后回合胜率"
 
 #: src/ui/habits/use-review-labels.ts
-msgid "Traded deaths"
-msgstr "被队友补枪的死亡"
-
-#: src/ui/habits/use-review-labels.ts
 msgid "Utility round share"
 msgstr "道具使用回合占比"
 
@@ -7692,10 +8049,6 @@ msgstr "重新连接"
 #: src/ui/imports/import-progress-gate.tsx
 msgid "View queue"
 msgstr "查看队列"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "Dismiss"
-msgstr "收起"
 
 #: src/ui/imports/import-progress-gate.tsx
 msgid "This recording is incomplete or is not a supported CS2 demo."
@@ -8487,10 +8840,6 @@ msgstr "校验值"
 msgctxt "Tooltip"
 msgid "Switch sides"
 msgstr "交换阵营"
-
-#: src/ui/match/overview/scoreboard/scoreboard.tsx
-msgid "Loading…"
-msgstr "正在加载……"
 
 #: src/ui/match/overview/scoreboard/use-scoreboard-columns.ts
 #: src/ui/players/table/use-players-columns.ts
@@ -11125,10 +11474,6 @@ msgstr "首次导入后，输入游戏昵称即可找到自己的比赛。"
 msgid "Analysis performance and storage"
 msgstr "解析性能与存储"
 
-#: src/ui/settings/folders/include-sub-folders-switch.tsx
-msgid "Include subfolders"
-msgstr "包含子文件夹"
-
 #: src/ui/settings/folders/use-add-folder.tsx
 msgid "The selected folders are already in your settings"
 msgstr "所选文件夹已经添加"
@@ -11930,6 +12275,10 @@ msgstr "加载队伍中…"
 #: src/ui/title-bar/menu-button.tsx
 msgid "Application menu"
 msgstr "应用菜单"
+
+#: src/ui/title-bar/update-available-button.tsx
+msgid "Close"
+msgstr "关闭"
 
 #: src/ui/title-bar/window-controls/close-control.tsx
 msgid "Close window"

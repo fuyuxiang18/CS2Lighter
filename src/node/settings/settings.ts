@@ -182,6 +182,8 @@ export type Settings = {
   startMinimizedAtLogin: boolean;
   database: DatabaseSettings;
   folders: Folder[];
+  // An unset list inherits the full library once. An explicit empty list stays empty.
+  directFolders?: Folder[];
   autoExtractDemosFromArchives: ArchiveFormat[];
   demos: DemosSettings;
   steamApiKey: string;

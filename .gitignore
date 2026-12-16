@@ -18,6 +18,7 @@ static/csgove
 static/postgres
 static/changelog
 static/death-evidence
+static/direct-review
 static/visibility
 build
 !build/Release/*.node

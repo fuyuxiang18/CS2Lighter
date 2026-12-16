@@ -252,6 +252,39 @@ msgstr "Connect"
 msgid "{secondsBeforeNextTry, plural, one {Retrying in # second…} other {Retrying in # seconds…}}"
 msgstr "{secondsBeforeNextTry, plural, one {Retrying in # second…} other {Retrying in # seconds…}}"
 
+#: src/ui/bootstrap/review-mode.tsx
+msgid "The full library folder is unavailable. Direct review can still read your original demos."
+msgstr "The full library folder is unavailable. Direct review can still read your original demos."
+
+#: src/ui/bootstrap/review-mode.tsx
+msgid "Could not open the full library."
+msgstr "Could not open the full library."
+
+#: src/ui/bootstrap/review-mode.tsx
+msgid "Open full analysis?"
+msgstr "Open full analysis?"
+
+#: src/ui/bootstrap/review-mode.tsx
+msgid "Full analysis starts the database for heatmaps, detailed reviews and recording. It may automatically import folders configured in the full library."
+msgstr "Full analysis starts the database for heatmaps, detailed reviews and recording. It may automatically import folders configured in the full library."
+
+#: src/ui/bootstrap/review-mode.tsx
+msgid "Folders added in direct review stay separate. The next normal launch opens direct review."
+msgstr "Folders added in direct review stay separate. The next normal launch opens direct review."
+
+#: src/ui/bootstrap/review-mode.tsx
+msgid "Finish or pause active tasks before switching to direct review."
+msgstr "Finish or pause active tasks before switching to direct review."
+
+#: src/ui/bootstrap/review-mode.tsx
+msgid "Could not close the full library. Try again."
+msgstr "Could not close the full library. Try again."
+
+#: src/ui/bootstrap/review-mode.tsx
+#: src/ui/direct-review/direct-review.tsx
+msgid "Direct review"
+msgstr "Direct review"
+
 #: src/ui/bootstrap/settings-provider.tsx
 msgid "An error occurred while loading settings."
 msgstr "An error occurred while loading settings."
@@ -1337,6 +1370,7 @@ msgid "Lower"
 msgstr "Lower"
 
 #: src/ui/components/inputs/select/radar-level-select.tsx
+#: src/ui/direct-review/round-viewer.tsx
 msgid "Radar level"
 msgstr "Radar level"
 
@@ -1452,6 +1486,7 @@ msgid "Total"
 msgstr "Total"
 
 #: src/ui/components/maps-stats.tsx
+#: src/ui/direct-review/round-viewer.tsx
 #: src/ui/habits/match-home.tsx
 #: src/ui/habits/personal-stats-panels.tsx
 #: src/ui/habits/review-matches.tsx
@@ -1491,6 +1526,7 @@ msgid "Impact"
 msgstr "Impact"
 
 #: src/ui/components/maps-stats.tsx
+#: src/ui/direct-review/match-desk.tsx
 #: src/ui/habits/personal-analysis-panels.tsx
 #: src/ui/habits/personal-stats-panels.tsx
 msgid "K/D"
@@ -2639,6 +2675,442 @@ msgstr "It will override the name of the player identified by his Steam ID every
 msgid "Leave it empty to remove the override."
 msgstr "Leave it empty to remove the override."
 
+#: src/ui/direct-review/direct-library.tsx
+msgid "Local demos"
+msgstr "Local demos"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Refresh"
+msgstr "Refresh"
+
+#: src/ui/direct-review/direct-library.tsx
+#: src/ui/direct-review/direct-review.tsx
+msgid "Add folders"
+msgstr "Add folders"
+
+#: src/ui/direct-review/direct-library.tsx
+#: src/ui/direct-review/direct-review.tsx
+msgid "Manage folders"
+msgstr "Manage folders"
+
+#: src/ui/direct-review/direct-library.tsx
+#: src/ui/settings/folders/include-sub-folders-switch.tsx
+msgid "Include subfolders"
+msgstr "Include subfolders"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Remove folder"
+msgstr "Remove folder"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Could not scan {issues} paths"
+msgstr "Could not scan {issues} paths"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Find a demo"
+msgstr "Find a demo"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Select visible"
+msgstr "Select visible"
+
+#: src/ui/direct-review/direct-library.tsx
+#: src/ui/habits/recording-queue-page.tsx
+msgid "Clear selection"
+msgstr "Clear selection"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Select {name}"
+msgstr "Select {name}"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Opened"
+msgstr "Opened"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Saved"
+msgstr "Saved"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "File modified"
+msgstr "File modified"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Demo size before compression"
+msgstr "Demo size before compression"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "No matching files"
+msgstr "No matching files"
+
+#: src/ui/direct-review/direct-library.tsx
+#: src/ui/habits/review-deaths.tsx
+#: src/ui/habits/review-duels.tsx
+msgid "Previous"
+msgstr "Previous"
+
+#: src/ui/direct-review/direct-library.tsx
+#: src/ui/habits/review-deaths.tsx
+#: src/ui/habits/review-duels.tsx
+msgid "Next"
+msgstr "Next"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Read selected ({count})"
+msgstr "Read selected ({count})"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Summary cache"
+msgstr "Summary cache"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Open saved summaries ({remaining})"
+msgstr "Open saved summaries ({remaining})"
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Close open reviews and clear summaries? Your original demos stay in place."
+msgstr "Close open reviews and clear summaries? Your original demos stay in place."
+
+#: src/ui/direct-review/direct-library.tsx
+msgid "Clear cache"
+msgstr "Clear cache"
+
+#: src/ui/direct-review/direct-library.tsx
+#: src/ui/direct-review/direct-review.tsx
+#: src/ui/habits/habits-identity.tsx
+#: src/ui/habits/match-home.tsx
+#: src/ui/habits/review-workbench.tsx
+msgid "Cancel"
+msgstr "Cancel"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "File changed. Refresh the list and open it again."
+msgstr "File changed. Refresh the list and open it again."
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "The local demo reader is missing."
+msgstr "The local demo reader is missing."
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "This item exceeds the reader limits."
+msgstr "This item exceeds the reader limits."
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Summary unavailable. Open this file to read it again."
+msgstr "Summary unavailable. Open this file to read it again."
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Unable to access the summary cache."
+msgstr "Unable to access the summary cache."
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Could not read this CS2 demo."
+msgstr "Could not read this CS2 demo."
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Could not complete this action. Please try again."
+msgstr "Could not complete this action. Please try again."
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "This demo isn't listed. Add its folder or check the subfolder setting."
+msgstr "This demo isn't listed. Add its folder or check the subfolder setting."
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Looking for local demos…"
+msgstr "Looking for local demos…"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Finish the current task before opening another demo."
+msgstr "Finish the current task before opening another demo."
+
+#: src/ui/direct-review/direct-review.tsx
+#: src/ui/habits/habits-identity.tsx
+msgid "Choose folders"
+msgstr "Choose folders"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Could not save your player selection."
+msgstr "Could not save your player selection."
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Reading round {number}…"
+msgstr "Reading round {number}…"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Clearing cache…"
+msgstr "Clearing cache…"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "No database"
+msgstr "No database"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Language"
+msgstr "Language"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "English"
+msgstr "English"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Full analysis"
+msgstr "Full analysis"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Reading {index} of {total}"
+msgstr "Reading {index} of {total}"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Stopping…"
+msgstr "Stopping…"
+
+#: src/ui/direct-review/direct-review.tsx
+#: src/ui/imports/import-progress-gate.tsx
+msgid "Dismiss"
+msgstr "Dismiss"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Choose your demo folder"
+msgstr "Choose your demo folder"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Open a demo to review it"
+msgstr "Open a demo to review it"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "No CS2 demos found"
+msgstr "No CS2 demos found"
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Click a file for one match, or select several to combine your stats."
+msgstr "Click a file for one match, or select several to combine your stats."
+
+#: src/ui/direct-review/direct-review.tsx
+msgid "Read DEM and ZIP files in place. Only the matches you choose are analyzed."
+msgstr "Read DEM and ZIP files in place. Only the matches you choose are analyzed."
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "{count} rounds"
+msgstr "{count} rounds"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "From cache"
+msgstr "From cache"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Direct read"
+msgstr "Direct read"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/match-home.tsx
+#: src/ui/habits/personal-analysis-panels.tsx
+#: src/ui/habits/personal-stats-panels.tsx
+#: src/ui/habits/review-matches.tsx
+msgid "K / D / A"
+msgstr "K / D / A"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Headshots"
+msgstr "Headshots"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Which player are you?"
+msgstr "Which player are you?"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Your selection is remembered across demos, even if your name changes."
+msgstr "Your selection is remembered across demos, even if your name changes."
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/personal-analysis-panels.tsx
+#: src/ui/habits/personal-stats-panels.tsx
+msgid "Round win rate"
+msgstr "Round win rate"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/match-home.tsx
+#: src/ui/match/duels/opening-duels-stats/opening-duels-stats.tsx
+msgid "Opening duels won"
+msgstr "Opening duels won"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/personal-stats-panels.tsx
+msgid "Opening kills / deaths"
+msgstr "Opening kills / deaths"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/personal-stats-panels.tsx
+#: src/ui/match/rounds/round/players-information.tsx
+msgid "Trade kills"
+msgstr "Trade kills"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/use-review-labels.ts
+msgid "Traded deaths"
+msgstr "Traded deaths"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "{matchCount} unique matches · {rounds} rounds"
+msgstr "{matchCount} unique matches · {rounds} rounds"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Open a match to review its rounds"
+msgstr "Open a match to review its rounds"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/habits-dashboard.tsx
+#: src/ui/videos/video-entry.tsx
+msgid "Map"
+msgstr "Map"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/match-home.tsx
+msgid "Rounds won"
+msgstr "Rounds won"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "All rounds"
+msgstr "All rounds"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Opening deaths"
+msgstr "Opening deaths"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Opening kills"
+msgstr "Opening kills"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Multi-kills"
+msgstr "Multi-kills"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Current match"
+msgstr "Current match"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Combined stats"
+msgstr "Combined stats"
+
+#: src/ui/direct-review/match-desk.tsx
+#: src/ui/habits/habits-identity.tsx
+msgid "Change player"
+msgstr "Change player"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Back"
+msgstr "Back"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Forget player"
+msgstr "Forget player"
+
+#: src/ui/direct-review/match-desk.tsx
+msgid "Your saved player did not take part in this match."
+msgstr "Your saved player did not take part in this match."
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/round-radar.tsx
+msgid "Radar unavailable for this map."
+msgstr "Radar unavailable for this map."
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/match/overview/scoreboard/scoreboard.tsx
+msgid "Loading…"
+msgstr "Loading…"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/death-review-detail.tsx
+#: src/ui/habits/death-review-preview.tsx
+#: src/ui/habits/round-radar.tsx
+#: src/ui/habits/round-replay.tsx
+msgid "You"
+msgstr "You"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Auto"
+msgstr "Auto"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Upper level"
+msgstr "Upper level"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Lower level"
+msgstr "Lower level"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/round-radar.tsx
+msgid "Recorded player positions and facing directions"
+msgstr "Recorded player positions and facing directions"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/round-radar.tsx
+msgid "No position at this instant"
+msgstr "No position at this instant"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/match-home.tsx
+#: src/ui/habits/personal-stats-panels.tsx
+#: src/ui/habits/review-matches.tsx
+#: src/ui/habits/round-replay.tsx
+msgid "Loss"
+msgstr "Loss"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/personal-stats-panels.tsx
+#: src/ui/match/grenades/stats/labels/fire-labels.tsx
+#: src/ui/match/grenades/stats/labels/he-grenade-labels.tsx
+msgid "Damage"
+msgstr "Damage"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Replay timeline"
+msgstr "Replay timeline"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/death-review-preview.tsx
+#: src/ui/habits/round-replay.tsx
+msgid "Pause"
+msgstr "Pause"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/death-review-preview.tsx
+#: src/ui/habits/round-replay.tsx
+msgid "Play"
+msgstr "Play"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Playback speed"
+msgstr "Playback speed"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Play this round"
+msgstr "Play this round"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "No positions for this round."
+msgstr "No positions for this round."
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Positions are read on demand and kept in memory."
+msgstr "Positions are read on demand and kept in memory."
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Eliminations"
+msgstr "Eliminations"
+
+#: src/ui/direct-review/round-viewer.tsx
+msgid "Play from two seconds before this event"
+msgstr "Play from two seconds before this event"
+
+#: src/ui/direct-review/round-viewer.tsx
+#: src/ui/habits/review-duels.tsx
+#: src/ui/habits/use-death-review-copy.ts
+#: src/ui/search/filters/kills-filter.tsx
+msgid "Headshot"
+msgstr "Headshot"
+
 #: src/ui/habits/ai-report-content.tsx
 msgid "View evidence ({count})"
 msgstr "View evidence ({count})"
@@ -3350,13 +3822,6 @@ msgid "Bullet damage event"
 msgstr "Bullet damage event"
 
 #: src/ui/habits/death-review-detail.tsx
-#: src/ui/habits/death-review-preview.tsx
-#: src/ui/habits/round-radar.tsx
-#: src/ui/habits/round-replay.tsx
-msgid "You"
-msgstr "You"
-
-#: src/ui/habits/death-review-detail.tsx
 msgid "Environment"
 msgstr "Environment"
 
@@ -3456,16 +3921,6 @@ msgstr "No saved positions in this clip."
 #: src/ui/habits/round-replay.tsx
 msgid "Review clip time"
 msgstr "Review clip time"
-
-#: src/ui/habits/death-review-preview.tsx
-#: src/ui/habits/round-replay.tsx
-msgid "Pause"
-msgstr "Pause"
-
-#: src/ui/habits/death-review-preview.tsx
-#: src/ui/habits/round-replay.tsx
-msgid "Play"
-msgstr "Play"
 
 #: src/ui/habits/death-review-preview.tsx
 msgid "Loop clip"
@@ -3599,11 +4054,6 @@ msgid "Review filters"
 msgstr "Review filters"
 
 #: src/ui/habits/habits-dashboard.tsx
-#: src/ui/videos/video-entry.tsx
-msgid "Map"
-msgstr "Map"
-
-#: src/ui/habits/habits-dashboard.tsx
 msgid "All maps"
 msgstr "All maps"
 
@@ -3708,10 +4158,6 @@ msgid "Show more evidence"
 msgstr "Show more evidence"
 
 #: src/ui/habits/habits-identity.tsx
-msgid "Change player"
-msgstr "Change player"
-
-#: src/ui/habits/habits-identity.tsx
 msgid "Change the linked account"
 msgstr "Change the linked account"
 
@@ -3730,10 +4176,6 @@ msgstr "1. Add your demo folders"
 #: src/ui/habits/habits-identity.tsx
 msgid "Choose the folders where your downloaded demos are saved."
 msgstr "Choose the folders where your downloaded demos are saved."
-
-#: src/ui/habits/habits-identity.tsx
-msgid "Choose folders"
-msgstr "Choose folders"
 
 #: src/ui/habits/habits-identity.tsx
 msgid "2. Find your account in a demo"
@@ -3758,12 +4200,6 @@ msgstr "Exact nickname, including symbols"
 #: src/ui/habits/habits-identity.tsx
 msgid "Find my account"
 msgstr "Find my account"
-
-#: src/ui/habits/habits-identity.tsx
-#: src/ui/habits/match-home.tsx
-#: src/ui/habits/review-workbench.tsx
-msgid "Cancel"
-msgstr "Cancel"
 
 #: src/ui/habits/habits-identity.tsx
 msgid "Looking through analyzed matches…"
@@ -3873,31 +4309,8 @@ msgid "Recording setup"
 msgstr "Recording setup"
 
 #: src/ui/habits/match-home.tsx
-#: src/ui/habits/personal-stats-panels.tsx
-#: src/ui/habits/review-matches.tsx
-#: src/ui/habits/round-replay.tsx
-msgid "Loss"
-msgstr "Loss"
-
-#: src/ui/habits/match-home.tsx
 msgid "Scoreboard"
 msgstr "Scoreboard"
-
-#: src/ui/habits/match-home.tsx
-msgid "Rounds won"
-msgstr "Rounds won"
-
-#: src/ui/habits/match-home.tsx
-#: src/ui/habits/personal-analysis-panels.tsx
-#: src/ui/habits/personal-stats-panels.tsx
-#: src/ui/habits/review-matches.tsx
-msgid "K / D / A"
-msgstr "K / D / A"
-
-#: src/ui/habits/match-home.tsx
-#: src/ui/match/duels/opening-duels-stats/opening-duels-stats.tsx
-msgid "Opening duels won"
-msgstr "Opening duels won"
 
 #: src/ui/habits/match-home.tsx
 msgid "ADR vs previous {count} comparable matches"
@@ -4388,11 +4801,6 @@ msgid "Recent matches"
 msgstr "Recent matches"
 
 #: src/ui/habits/personal-analysis-panels.tsx
-#: src/ui/habits/personal-stats-panels.tsx
-msgid "Round win rate"
-msgstr "Round win rate"
-
-#: src/ui/habits/personal-analysis-panels.tsx
 msgid "Same map, source, mode and build"
 msgstr "Same map, source, mode and build"
 
@@ -4606,10 +5014,6 @@ msgid "Deaths per round"
 msgstr "Deaths per round"
 
 #: src/ui/habits/personal-stats-panels.tsx
-msgid "Opening kills / deaths"
-msgstr "Opening kills / deaths"
-
-#: src/ui/habits/personal-stats-panels.tsx
 #: src/ui/habits/review-duels.tsx
 msgid "Opening duel success"
 msgstr "Opening duel success"
@@ -4630,11 +5034,6 @@ msgstr "Win rate after an opening kill"
 #: src/ui/habits/personal-stats-panels.tsx
 msgid "{openingKillRoundWins} rounds won after your opening kill"
 msgstr "{openingKillRoundWins} rounds won after your opening kill"
-
-#: src/ui/habits/personal-stats-panels.tsx
-#: src/ui/match/rounds/round/players-information.tsx
-msgid "Trade kills"
-msgstr "Trade kills"
 
 #: src/ui/habits/personal-stats-panels.tsx
 msgid "Within five seconds"
@@ -4862,12 +5261,6 @@ msgid "Kills"
 msgstr "Kills"
 
 #: src/ui/habits/personal-stats-panels.tsx
-#: src/ui/match/grenades/stats/labels/fire-labels.tsx
-#: src/ui/match/grenades/stats/labels/he-grenade-labels.tsx
-msgid "Damage"
-msgstr "Damage"
-
-#: src/ui/habits/personal-stats-panels.tsx
 msgid "Shots fired"
 msgstr "Shots fired"
 
@@ -4944,10 +5337,6 @@ msgstr "Select encounters, then start one recording session. Waiting items stay 
 #: src/ui/habits/recording-queue-page.tsx
 msgid "Select up to 20 waiting events"
 msgstr "Select up to 20 waiting events"
-
-#: src/ui/habits/recording-queue-page.tsx
-msgid "Clear selection"
-msgstr "Clear selection"
 
 #: src/ui/habits/recording-queue-page.tsx
 msgid "Start selected recordings"
@@ -5312,16 +5701,6 @@ msgstr "No deaths match these filters."
 
 #: src/ui/habits/review-deaths.tsx
 #: src/ui/habits/review-duels.tsx
-msgid "Previous"
-msgstr "Previous"
-
-#: src/ui/habits/review-deaths.tsx
-#: src/ui/habits/review-duels.tsx
-msgid "Next"
-msgstr "Next"
-
-#: src/ui/habits/review-deaths.tsx
-#: src/ui/habits/review-duels.tsx
 msgid "Could not update the recording queue."
 msgstr "Could not update the recording queue."
 
@@ -5389,12 +5768,6 @@ msgstr "Opponent"
 #: src/ui/search/results/result-row.tsx
 msgid "Round {roundNumber}"
 msgstr "Round {roundNumber}"
-
-#: src/ui/habits/review-duels.tsx
-#: src/ui/habits/use-death-review-copy.ts
-#: src/ui/search/filters/kills-filter.tsx
-msgid "Headshot"
-msgstr "Headshot"
 
 #: src/ui/habits/review-duels.tsx
 msgid "Dealt {damageGiven} / taken {damageTaken}"
@@ -5760,20 +6133,8 @@ msgid "Start this practice"
 msgstr "Start this practice"
 
 #: src/ui/habits/round-radar.tsx
-msgid "Radar unavailable for this map."
-msgstr "Radar unavailable for this map."
-
-#: src/ui/habits/round-radar.tsx
-msgid "Recorded player positions and facing directions"
-msgstr "Recorded player positions and facing directions"
-
-#: src/ui/habits/round-radar.tsx
 msgid "Last living position"
 msgstr "Last living position"
-
-#: src/ui/habits/round-radar.tsx
-msgid "No position at this instant"
-msgstr "No position at this instant"
 
 #: src/ui/habits/round-replay.tsx
 msgid "Opening kill"
@@ -7235,10 +7596,6 @@ msgid "Opening conversion"
 msgstr "Opening conversion"
 
 #: src/ui/habits/use-review-labels.ts
-msgid "Traded deaths"
-msgstr "Traded deaths"
-
-#: src/ui/habits/use-review-labels.ts
 msgid "Utility round share"
 msgstr "Utility round share"
 
@@ -7698,10 +8055,6 @@ msgstr "Retry connection"
 #: src/ui/imports/import-progress-gate.tsx
 msgid "View queue"
 msgstr "View queue"
-
-#: src/ui/imports/import-progress-gate.tsx
-msgid "Dismiss"
-msgstr "Dismiss"
 
 #: src/ui/imports/import-progress-gate.tsx
 msgid "This recording is incomplete or is not a supported CS2 demo."
@@ -8493,10 +8846,6 @@ msgstr "Checksum"
 msgctxt "Tooltip"
 msgid "Switch sides"
 msgstr "Switch sides"
-
-#: src/ui/match/overview/scoreboard/scoreboard.tsx
-msgid "Loading…"
-msgstr "Loading…"
 
 #: src/ui/match/overview/scoreboard/use-scoreboard-columns.ts
 #: src/ui/players/table/use-players-columns.ts
@@ -11134,10 +11483,6 @@ msgstr "After the first import, enter your in-game name to find your matches."
 msgid "Analysis performance and storage"
 msgstr "Analysis performance and storage"
 
-#: src/ui/settings/folders/include-sub-folders-switch.tsx
-msgid "Include subfolders"
-msgstr "Include subfolders"
-
 #: src/ui/settings/folders/use-add-folder.tsx
 msgid "The selected folders are already in your settings"
 msgstr "The selected folders are already in your settings"
@@ -11939,6 +12284,10 @@ msgstr "Loading teams…"
 #: src/ui/title-bar/menu-button.tsx
 msgid "Application menu"
 msgstr "Application menu"
+
+#: src/ui/title-bar/update-available-button.tsx
+msgid "Close"
+msgstr "Close"
 
 #: src/ui/title-bar/window-controls/close-control.tsx
 msgid "Close window"

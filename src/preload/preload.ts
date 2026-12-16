@@ -65,6 +65,15 @@ function handleError(error: unknown) {
 }
 
 const api: PreloadApi = {
+  directReview: {
+    scan: () => ipcRenderer.invoke(IPCChannel.DirectReview, 'scan'),
+    read: (id, cachedOnly) => ipcRenderer.invoke(IPCChannel.DirectReview, cachedOnly ? 'restore' : 'read', id),
+    replay: (id, round) => ipcRenderer.invoke(IPCChannel.DirectReview, 'replay', id, round),
+    clearCache: () => ipcRenderer.invoke(IPCChannel.DirectReview, 'clear'),
+    cancel: () => ipcRenderer.invoke(IPCChannel.DirectReview, 'cancel'),
+    release: () => ipcRenderer.invoke(IPCChannel.DirectReview, 'release'),
+    databaseAvailable: () => ipcRenderer.invoke(IPCChannel.DirectReview, 'database-available'),
+  },
   getAiConfiguration: () => ipcRenderer.invoke(IPCChannel.GetAiConfiguration),
   saveAiConfiguration: (input) => ipcRenderer.invoke(IPCChannel.SaveAiConfiguration, input),
   getAiReport: (scope) => ipcRenderer.invoke(IPCChannel.GetAiReport, scope),
@@ -192,13 +201,11 @@ const api: PreloadApi = {
     };
   },
 
-  onOpenDemoFile: (callback: (event: IpcRendererEvent, demoPath: string) => void) => {
-    ipcRenderer.on(IPCChannel.OpenDemFile, (event, demoPath: string) => {
-      callback(event, demoPath);
-    });
-
+  onOpenDemoFile: (callback: (demoPath: string) => void) => {
+    const listener = (_event: IpcRendererEvent, demoPath: string) => callback(demoPath);
+    ipcRenderer.on(IPCChannel.OpenDemFile, listener);
     return () => {
-      ipcRenderer.removeListener(IPCChannel.OpenDemFile, callback);
+      ipcRenderer.removeListener(IPCChannel.OpenDemFile, listener);
     };
   },
 

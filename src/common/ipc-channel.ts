@@ -2,6 +2,7 @@
 // As node integration in the renderer process is disabled, listeners or callers methods used in the renderer process
 // to interact with the main process must be injected to the window object through the preload script (see preload.ts).
 export const IPCChannel = {
+  DirectReview: 'direct-review',
   GetAiConfiguration: 'get-ai-configuration',
   SaveAiConfiguration: 'save-ai-configuration',
   GetAiReport: 'get-ai-report',

@@ -10,6 +10,7 @@ import { listenForContextMenu } from './listen-for-context-menu';
 import { createTray } from './create-tray';
 import { loadI18n } from './load-i18n';
 import { createTrayMenu } from './create-tray-menu';
+import { registerDirectReview, directReviewBusy } from './register-direct-review';
 import { registerMainProcessListeners } from './register-main-process-listeners';
 import { registerAiReports, hasAiReportInProgress } from './ai-reports';
 import { createApplicationMenu } from './create-application-menu';
@@ -61,7 +62,7 @@ async function start() {
   };
 
   const getDemoPathFromArguments = (args: string[]) => {
-    return args.find((arg) => arg.endsWith('.dem'));
+    return args.find((arg) => arg.toLowerCase().endsWith('.dem'));
   };
 
   app.on('window-all-closed', () => {
@@ -134,10 +135,11 @@ async function start() {
   tray = createTray();
   const client = createWebSocketClient();
   initialize(settings.autoDownloadUpdates, () =>
-    hasAiReportInProgress() ? Promise.resolve(false) : prepareUpdateInstall(client),
+    hasAiReportInProgress() || directReviewBusy() ? Promise.resolve(false) : prepareUpdateInstall(client),
   );
   createApplicationMenu(client);
   registerMainProcessListeners();
+  registerDirectReview();
   registerAiReports(client);
 
   let isOpenedAtLogin = false;
@@ -158,9 +160,10 @@ async function start() {
     if (app.dock) {
       app.dock.hide(); // Will be restored when the main window is shown.
     }
-    await client.send({
-      name: MainClientMessageName.StartMinimizedMode,
-    });
+    // A tray-only startup must not bootstrap the database or the watched-folder importer.
+    if (process.platform !== 'win32') {
+      await client.send({ name: MainClientMessageName.StartMinimizedMode });
+    }
   } else {
     await windowManager.getOrCreateMainWindow();
   }

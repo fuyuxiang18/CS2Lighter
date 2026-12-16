@@ -1,4 +1,4 @@
-Third-party notices for the CS2Lighter death-evidence helper and Windows x64 demo analyzer
+Third-party notices for the CS2Lighter death-evidence and direct-review helpers and Windows x64 demo analyzer
 
 github.com/golang/geo v0.0.0-20230421003525-6adc56603217 (helper), v0.0.0-20250516193853-92f93c4cb289 (analyzer)
 ========================================================================

@@ -90,6 +90,7 @@ import { addMapHandler } from './renderer-process/map/add-map-handler';
 import { updateMapHandler } from './renderer-process/map/update-map-handler';
 import type { MapPayload } from './renderer-process/map/map-payload';
 import { deleteMapHandler } from './renderer-process/map/delete-map-handler';
+import { leaveFullLibrary } from './renderer-process/database/leave-full-library';
 import { disconnectDatabaseConnectionHandler } from './renderer-process/database/disconnect-database-connection-handler';
 import { deleteEmbeddedDatabaseDataHandler } from './renderer-process/database/delete-embedded-database-data-handler';
 import {
@@ -355,6 +356,7 @@ export interface RendererMessageHandlers {
   [RendererClientMessageName.AddCamera]: Handler<CameraPayload, Camera>;
   [RendererClientMessageName.UpdateCamera]: Handler<UpdateCameraPayload, Camera>;
   [RendererClientMessageName.DeleteCamera]: Handler<string>;
+  [RendererClientMessageName.LeaveFullLibrary]: Handler<void, boolean>;
   [RendererClientMessageName.DisconnectDatabase]: Handler;
   [RendererClientMessageName.ConnectDatabase]: Handler<DatabaseSettings | undefined, ConnectDatabaseError | undefined>;
   [RendererClientMessageName.AddVideoToQueue]: Handler<AddVideoPayload>;
@@ -503,6 +505,7 @@ export const rendererHandlers: RendererMessageHandlers = {
   [RendererClientMessageName.AddCamera]: addCameraHandler,
   [RendererClientMessageName.UpdateCamera]: updateCameraHandler,
   [RendererClientMessageName.DeleteCamera]: deleteCameraHandler,
+  [RendererClientMessageName.LeaveFullLibrary]: leaveFullLibrary,
   [RendererClientMessageName.DisconnectDatabase]: disconnectDatabaseConnectionHandler,
   [RendererClientMessageName.ConnectDatabase]: connectDatabaseHandler,
   [RendererClientMessageName.AddVideoToQueue]: addVideoToQueueHandler,

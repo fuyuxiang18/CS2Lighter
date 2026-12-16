@@ -10,6 +10,7 @@ import type { DatabaseSettings } from 'csdm/node/settings/settings';
 import { useWebSocketClient } from 'csdm/ui/hooks/use-web-socket-client';
 import { useDatabaseSettings } from 'csdm/ui/settings/database/use-database-settings';
 import { useUpdateSettings } from 'csdm/ui/settings/use-update-settings';
+import { ReturnToDirectReview } from '../review-mode';
 import { AppWrapper } from '../app-wrapper';
 import { AppContent } from '../app-content';
 import { connectDatabaseError, connectDatabaseSuccess } from '../bootstrap-actions';
@@ -172,7 +173,7 @@ export function ConnectDatabase() {
 
   useEffect(() => {
     const onKeyDown = async (event: KeyboardEvent) => {
-      if (event.key === 'Enter') {
+      if (event.key === 'Enter' && !(event.target instanceof HTMLButtonElement)) {
         event.stopPropagation();
         await connectDatabase();
       }
@@ -239,6 +240,7 @@ export function ConnectDatabase() {
     <AppWrapper>
       <AppContent>
         <div className="m-auto flex w-[560px] flex-col gap-y-16">
+          <ReturnToDirectReview disabled={isConnecting} />
           <div className="flex flex-col gap-y-4">
             <h1 className="text-subtitle">
               <Trans>Database</Trans>

@@ -1,6 +1,6 @@
-import React, { useState, createContext, useEffect } from 'react';
+import React, { useState, createContext, useEffect, useCallback } from 'react';
 import type { ReactNode } from 'react';
-import type { ArgumentName } from 'csdm/common/argument/argument-name';
+import { ArgumentName } from 'csdm/common/argument/argument-name';
 import { Status } from 'csdm/common/types/status';
 import { Loading } from './loading';
 
@@ -12,8 +12,12 @@ type Argument = {
 export const ArgumentsContext = createContext<{
   arguments: Argument[];
   clearArguments: () => void;
+  setStartPath: (path: string) => void;
 }>({
   arguments: [],
+  setStartPath: () => {
+    throw new Error('setStartPath not implemented');
+  },
   clearArguments: () => {
     throw new Error('clearArguments not implemented');
   },
@@ -37,9 +41,16 @@ export function ArgumentsProvider({ children }: Props) {
     void getStartupArguments();
   }, []);
 
-  const clearArguments = () => {
-    window.csdm.clearStartupArguments();
-    setArgs([]);
+  const clearArguments = useCallback(() => {
+    void window.csdm.clearStartupArguments();
+    setArgs((current) => (current.length ? [] : current));
+  }, []);
+
+  const setStartPath = (value: string) => {
+    setArgs((current) => [
+      ...current.filter((arg) => arg.name !== ArgumentName.StartPath),
+      { name: ArgumentName.StartPath, value },
+    ]);
   };
 
   if (status === Status.Loading) {
@@ -51,6 +62,7 @@ export function ArgumentsProvider({ children }: Props) {
       value={{
         arguments: args,
         clearArguments,
+        setStartPath,
       }}
     >
       {children}

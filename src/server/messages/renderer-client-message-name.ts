@@ -1,5 +1,6 @@
 // Message names sent from the renderer Electron process to the WebSocket server.
 export const RendererClientMessageName = {
+  LeaveFullLibrary: 'leave-full-library',
   FetchDeathReviewPage: 'fetch-death-review-page',
   ControlDeathReview: 'control-death-review',
   InspectDeathEvidence: 'inspect-death-evidence',

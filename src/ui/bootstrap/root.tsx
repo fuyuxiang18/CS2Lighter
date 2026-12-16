@@ -8,6 +8,7 @@ import { TitleBar } from 'csdm/ui/title-bar/title-bar';
 import { ArgumentsProvider } from 'csdm/ui/bootstrap/arguments-provider';
 import { SettingsProvider } from 'csdm/ui/bootstrap/settings-provider';
 import { WebSocketProvider } from 'csdm/ui/bootstrap/web-socket-provider';
+import { ReviewMode } from './review-mode';
 import { DatabaseLoader } from 'csdm/ui/bootstrap/database-loader';
 import { DialogProvider } from 'csdm/ui/components/dialogs/dialog-provider';
 import { ToastsProvider } from 'csdm/ui/components/toasts/toasts-provider';
@@ -20,27 +21,31 @@ function App() {
     <ReduxProvider store={store}>
       <MotionConfig reducedMotion="user">
         <LocaleProvider>
-          <TitleBar />
-          {/* Overlays (settings, dialogs) make this element inert, the title bar must stay outside of it. */}
-          <div id={APP_ELEMENT_ID} className="h-[calc(100vh-var(--title-bar-height))]">
-            <ArgumentsProvider>
-              <ToastsProvider>
-                <SettingsProvider>
-                  <WebSocketProvider>
-                    <DialogProvider inertElementId={APP_ELEMENT_ID}>
-                      <DatabaseLoader>
-                        <ImportProgressProvider>
-                          <SettingsOverlayProvider>
-                            <AppLoader />
-                          </SettingsOverlayProvider>
-                        </ImportProgressProvider>
-                      </DatabaseLoader>
-                    </DialogProvider>
-                  </WebSocketProvider>
-                </SettingsProvider>
-              </ToastsProvider>
-            </ArgumentsProvider>
-          </div>
+          <DialogProvider inertElementId={APP_ELEMENT_ID}>
+            <TitleBar />
+            {/* Overlays (settings, dialogs) make this element inert, the title bar must stay outside of it. */}
+            <div id={APP_ELEMENT_ID} className="h-[calc(100vh-var(--title-bar-height))]">
+              <ArgumentsProvider>
+                <ToastsProvider>
+                  <SettingsProvider>
+                    <WebSocketProvider>
+                      <DialogProvider inertElementId={APP_ELEMENT_ID}>
+                        <ReviewMode>
+                          <DatabaseLoader>
+                            <ImportProgressProvider>
+                              <SettingsOverlayProvider>
+                                <AppLoader />
+                              </SettingsOverlayProvider>
+                            </ImportProgressProvider>
+                          </DatabaseLoader>
+                        </ReviewMode>
+                      </DialogProvider>
+                    </WebSocketProvider>
+                  </SettingsProvider>
+                </ToastsProvider>
+              </ArgumentsProvider>
+            </div>
+          </DialogProvider>
         </LocaleProvider>
       </MotionConfig>
     </ReduxProvider>
